@@ -71,15 +71,20 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
   const csv = await res.text();
   assert.ok(csv.includes('Milk'));
 
-  // Update insurance due alert template & check offline dashboard returns alerts + online shopping totals
+  // Update insurance due alert template & preferences
   res = await engine.handleRequest('/api/settings', {
     method: 'PUT',
     headers: { 'x-session-token': pinRes.sessionToken },
     body: JSON.stringify({
-      insuranceAlerts: { enabled: true, leadDays: 10, recipientPhone: '9876500000', template: 'DUE MSG: {policy} {amount}' }
+      insuranceAlerts: { enabled: true, leadDays: 10, recipientPhone: '9876500000', template: 'DUE MSG: {policy} {amount}' },
+      preferences: { themePreset: 'ocean', defaultPeriod: 'monthly', hideBalances: true, autoLockMinutes: 10 }
     })
   });
   assert.equal(res.status, 200);
+  const updatedPhoneSettings = (await res.json()).settings;
+  assert.equal(updatedPhoneSettings.preferences.themePreset, 'ocean');
+  assert.equal(updatedPhoneSettings.preferences.hideBalances, true);
+  assert.equal(updatedPhoneSettings.preferences.autoLockMinutes, 10);
 
   res = await engine.handleRequest('/api/dashboard?period=monthly', {
     headers: { 'x-session-token': pinRes.sessionToken }

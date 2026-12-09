@@ -2247,6 +2247,194 @@ body {
   flex-wrap: wrap;
 }
 
+/* ---------- Settings Tabs, Theme Picker & Preferences ---------- */
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 18px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.settings-tab-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 10px 10px;
+  border-bottom: 2.5px solid transparent;
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settings-tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.theme-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.theme-option.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 4px 12px rgba(67, 56, 202, 0.14);
+}
+
+.theme-option span strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
+.theme-option span small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.theme-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.swatch-indigo { background: linear-gradient(135deg, #1e1b4b, #4338ca); }
+.swatch-emerald { background: linear-gradient(135deg, #064e3b, #10b981); }
+.swatch-ocean { background: linear-gradient(135deg, #0c4a6e, #0284c7); }
+.swatch-dark { background: linear-gradient(135deg, #0f172a, #334155); }
+
+.settings-shortcut-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---------- App Themes & Compact Mode ---------- */
+body[data-theme="emerald"] {
+  --forest-900: #064e3b;
+  --forest-700: #047857;
+  --forest-600: #059669;
+  --forest-100: #d1fae5;
+  --primary: #059669;
+  --primary-hover: #047857;
+  --primary-soft: #ecfdf5;
+}
+
+body[data-theme="emerald"] .sidebar,
+body[data-theme="emerald"] .bottom-nav {
+  background: linear-gradient(180deg, #052e24 0%, #064e3b 60%, #065f46 100%);
+}
+
+body[data-theme="ocean"] {
+  --forest-900: #0c4a6e;
+  --forest-700: #0369a1;
+  --forest-600: #0284c7;
+  --forest-100: #e0f2fe;
+  --primary: #0284c7;
+  --primary-hover: #0369a1;
+  --primary-soft: #f0f9ff;
+}
+
+body[data-theme="ocean"] .sidebar,
+body[data-theme="ocean"] .bottom-nav {
+  background: linear-gradient(180deg, #082f49 0%, #0c4a6e 60%, #075985 100%);
+}
+
+body[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-alt: #0f172a;
+  --border: rgba(148, 163, 184, 0.22);
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --primary: #6366f1;
+  --primary-hover: #4f46e5;
+  --primary-soft: rgba(99, 102, 241, 0.16);
+}
+
+body[data-theme="dark"] .cat-hub,
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .modal,
+body[data-theme="dark"] .trust-setup-bar,
+body[data-theme="dark"] .theme-option,
+body[data-theme="dark"] .subbox,
+body[data-theme="dark"] .spend-metric-card,
+body[data-theme="dark"] .account-details-strip,
+body[data-theme="dark"] .cat-hub-summary,
+body[data-theme="dark"] .ins-due-card,
+body[data-theme="dark"] .ins-preview-card,
+body[data-theme="dark"] .ins-preview-body {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+body[data-theme="dark"] .cat-hub-summary strong,
+body[data-theme="dark"] .subbox-top strong,
+body[data-theme="dark"] .acct-detail-item strong,
+body[data-theme="dark"] .ins-due-title,
+body[data-theme="dark"] .panel-title,
+body[data-theme="dark"] .page-title,
+body[data-theme="dark"] .spend-metric-value,
+body[data-theme="dark"] .modal-header h3 {
+  color: #f8fafc;
+}
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+body[data-theme="dark"] .ins-due-wrap,
+body[data-theme="dark"] .security-box {
+  background: rgba(99, 102, 241, 0.1);
+}
+
+body.compact-mode .cat-hub-head {
+  padding: 12px 16px;
+}
+
+body.compact-mode .cat-hub-summary,
+body.compact-mode .subbox-grid {
+  padding: 10px 14px;
+}
+
+body.compact-mode .panel {
+  padding: 16px;
+}
+
 /* ---------- Insurance Due Messages & Alerts ---------- */
 .ins-due-wrap {
   margin: 0 16px 16px;

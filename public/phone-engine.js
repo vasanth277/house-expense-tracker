@@ -192,7 +192,8 @@
             budgets: { daily: 1200, weekly: 7500, monthly: 32000, grocery: 12000 },
             account: { ...DEFAULT_ACCOUNT },
             security: { lockEnabled: false, fingerprintEnabled: false, webauthnCredentialId: null, pinHash: null, pinSalt: null },
-            insuranceAlerts: { ...calc.DEFAULT_INSURANCE_ALERTS }
+            insuranceAlerts: { ...calc.DEFAULT_INSURANCE_ALERTS },
+            preferences: { ...calc.DEFAULT_PREFERENCES }
           },
           expenses: buildSeedExpenses()
         };
@@ -230,7 +231,8 @@
           ...restSec,
           hasPin: Boolean(pinHash && pinSalt)
         },
-        insuranceAlerts: calc.normalizeInsuranceAlertSettings(s.insuranceAlerts)
+        insuranceAlerts: calc.normalizeInsuranceAlertSettings(s.insuranceAlerts),
+        preferences: calc.normalizePreferences(s.preferences)
       };
     }
 
@@ -423,6 +425,12 @@
           data.settings.insuranceAlerts = calc.normalizeInsuranceAlertSettings({
             ...data.settings.insuranceAlerts,
             ...body.insuranceAlerts
+          });
+        }
+        if (body.preferences) {
+          data.settings.preferences = calc.normalizePreferences({
+            ...data.settings.preferences,
+            ...body.preferences
           });
         }
         writeState(data);

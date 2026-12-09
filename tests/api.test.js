@@ -291,6 +291,16 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
           leadDays: 10,
           recipientPhone: '9876543210',
           template: 'Custom Due: {policy} {currency}{amount} ({due_date})'
+        },
+        preferences: {
+          themePreset: 'emerald',
+          defaultPeriod: 'monthly',
+          budgetAlertPercent: 90,
+          salaryCycleDay: 5,
+          hideBalances: true,
+          compactMode: true,
+          autoLockMinutes: 5,
+          lockOnBackground: true
         }
       })
     });
@@ -298,6 +308,9 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     const savedAlertSettings = await res.json();
     assert.equal(savedAlertSettings.settings.insuranceAlerts.leadDays, 10);
     assert.equal(savedAlertSettings.settings.insuranceAlerts.recipientPhone, '9876543210');
+    assert.equal(savedAlertSettings.settings.preferences.themePreset, 'emerald');
+    assert.equal(savedAlertSettings.settings.preferences.hideBalances, true);
+    assert.equal(savedAlertSettings.settings.preferences.autoLockMinutes, 5);
 
     res = await fetch(`${ctx.baseUrl}/api/expenses`, {
       method: 'POST',

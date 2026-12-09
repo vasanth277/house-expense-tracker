@@ -27,7 +27,12 @@
     pendingAiDrafts: [],
     deferredInstallPrompt: null,
     fingerprintAuthInFlight: false,
-    fingerprintPromptedLock: false
+    fingerprintPromptedLock: false,
+    privacyMasked: null,
+    selectedThemeDraft: null,
+    clearArmedUntil: 0,
+    idleTimer: null,
+    initialPeriodApplied: false
   };
 
   function getSessionToken() {
@@ -75,11 +80,47 @@
     return dt.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
   }
 
-  function formatMoney(amount) {
+  function formatMoney(amount, bypassPrivacy = false) {
     const cur = state.settings.currency || '₹';
+    const isMasked = state.privacyMasked !== null
+      ? state.privacyMasked
+      : Boolean(state.settings.preferences?.hideBalances);
+    if (isMasked && !bypassPrivacy) {
+      return `${cur}••••`;
+    }
     const num = Number(amount) || 0;
     const sign = num < 0 ? '-' : '';
     return `${sign}${cur}${Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function applyPreferencesToUi() {
+    const prefs = state.settings.preferences || {};
+    const activeTheme = state.selectedThemeDraft || prefs.themePreset || 'indigo';
+    document.body.dataset.theme = activeTheme;
+    document.body.classList.toggle('compact-mode', Boolean(prefs.compactMode));
+
+    const isMasked = state.privacyMasked !== null
+      ? state.privacyMasked
+      : Boolean(prefs.hideBalances);
+    const privacyBtn = document.getElementById('togglePrivacyMaskBtn');
+    if (privacyBtn) {
+      privacyBtn.textContent = isMasked ? '👁️ Show Amounts' : '👁️ Hide Amounts';
+    }
+    resetAutoLockTimer();
+  }
+
+  function resetAutoLockTimer() {
+    if (state.idleTimer) {
+      clearTimeout(state.idleTimer);
+      state.idleTimer = null;
+    }
+    const mins = Number(state.settings.preferences?.autoLockMinutes) || 0;
+    const lockEnabled = Boolean(state.settings.security?.lockEnabled);
+    if (lockEnabled && mins > 0 && getSessionToken()) {
+      state.idleTimer = setTimeout(() => {
+        lockWorkspaceNow();
+      }, mins * 60 * 1000);
+    }
   }
 
   function escapeHtml(str) {
@@ -281,7 +322,17 @@
     state.insights = data.insights || [];
     state.expenses = sortExpenses(data.expenses);
 
+    if (!state.initialPeriodApplied && state.settings.preferences?.defaultPeriod) {
+      state.initialPeriodApplied = true;
+      const prefPeriod = state.settings.preferences.defaultPeriod;
+      if (['daily', 'weekly', 'monthly'].includes(prefPeriod) && state.period !== prefPeriod) {
+        setActivePeriodTab(prefPeriod);
+        return loadDashboard();
+      }
+    }
+
     syncSecurityUi();
+    applyPreferencesToUi();
     populateCategorySelects();
     renderAll();
     maybeFireAutoInsuranceNotification();
@@ -351,12 +402,13 @@
       return;
     }
 
+    const alertPct = Number(state.settings.preferences?.budgetAlertPercent) || 80;
     if (stats.percentUsed > 100) {
       fillEl.classList.add('is-over');
       footEl.classList.add('is-over');
       footEl.textContent = `Over by ${formatMoney(Math.abs(stats.remaining))} (${stats.percentUsed}%)`;
     } else {
-      if (stats.percentUsed >= 80) {
+      if (stats.percentUsed >= alertPct) {
         fillEl.classList.add('is-warn');
       }
       footEl.textContent = `${formatMoney(stats.remaining)} left of ${formatMoney(budget)} (${stats.percentUsed}%)`;
@@ -1258,8 +1310,28 @@
     syncSecurityUi();
   }
 
-  function openSettingsModal() {
+  function switchSettingsTab(tabKey) {
+    document.querySelectorAll('.settings-tab-btn').forEach((btn) => {
+      const active = btn.dataset.settingsTab === tabKey;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.settings-tab-pane').forEach((pane) => {
+      pane.classList.toggle('hidden', pane.dataset.settingsPane !== tabKey);
+    });
+  }
+
+  function syncThemePickerUi(themeKey) {
+    document.querySelectorAll('#themePickerGrid .theme-option').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themeChoice === themeKey);
+    });
+  }
+
+  function openSettingsModal(initialTab = 'account') {
     const acct = state.settings.account || {};
+    const prefs = state.settings.preferences || {};
+    state.selectedThemeDraft = prefs.themePreset || 'indigo';
+
     document.getElementById('accountNameInput').value = acct.accountName || 'Primary Household Bank';
     document.getElementById('accountHolderInput').value = acct.accountHolderName || '';
     document.getElementById('bankNameInput').value = acct.bankName || '';
@@ -1274,18 +1346,34 @@
     document.getElementById('reservePercentInput').value = acct.emergencyReservePercent ?? 20;
 
     document.getElementById('currencySelect').value = state.settings.currency || '₹';
+    document.getElementById('budgetAlertPercentInput').value = String(prefs.budgetAlertPercent ?? 80);
     document.getElementById('dailyBudgetInput').value = state.settings.budgets.daily || 0;
     document.getElementById('weeklyBudgetInput').value = state.settings.budgets.weekly || 0;
     document.getElementById('monthlyBudgetInput').value = state.settings.budgets.monthly || 0;
     document.getElementById('groceryBudgetInput').value = state.settings.budgets.grocery || 0;
+    document.getElementById('salaryCycleDayInput').value = prefs.salaryCycleDay ?? 1;
+
+    syncThemePickerUi(state.selectedThemeDraft);
+    document.getElementById('defaultPeriodSelect').value = prefs.defaultPeriod || 'weekly';
+    document.getElementById('hideBalancesPrefInput').checked = Boolean(prefs.hideBalances);
+    document.getElementById('compactModePrefInput').checked = Boolean(prefs.compactMode);
+    document.getElementById('autoLockMinutesSelect').value = String(prefs.autoLockMinutes ?? 0);
+    document.getElementById('lockOnBackgroundInput').checked = Boolean(prefs.lockOnBackground);
+
+    state.clearArmedUntil = 0;
+    const clrBtn = document.getElementById('clearAllBtn');
+    if (clrBtn) clrBtn.textContent = 'Clear All';
 
     document.getElementById('securityFeedback').textContent = '';
+    switchSettingsTab(typeof initialTab === 'string' ? initialTab : 'account');
     detectBiometricSupport();
     syncSecurityUi();
     document.getElementById('settingsModal').classList.remove('hidden');
   }
 
   function closeSettingsModal() {
+    state.selectedThemeDraft = null;
+    applyPreferencesToUi();
     document.getElementById('settingsModal').classList.add('hidden');
   }
 
@@ -1639,7 +1727,6 @@
       }
     });
 
-    document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
     document.getElementById('openBackupModalBtn').addEventListener('click', openBackupModal);
     document.getElementById('closeBackupModalBtn').addEventListener('click', closeBackupModal);
     document.getElementById('closeBackupDoneBtn').addEventListener('click', closeBackupModal);
@@ -1777,7 +1864,62 @@
       }
     });
 
-    document.getElementById('editAccountBalanceBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('editAccountBalanceBtn').addEventListener('click', () => openSettingsModal('account'));
+    document.getElementById('openSettingsBtn').addEventListener('click', () => openSettingsModal('account'));
+    document.getElementById('quickBankSetupBtn')?.addEventListener('click', () => openSettingsModal('security'));
+    document.getElementById('togglePrivacyMaskBtn')?.addEventListener('click', () => {
+      const current = state.privacyMasked !== null
+        ? state.privacyMasked
+        : Boolean(state.settings.preferences?.hideBalances);
+      state.privacyMasked = !current;
+      applyPreferencesToUi();
+      renderAll();
+      showToast(state.privacyMasked ? 'Amounts hidden (Privacy mode)' : 'Amounts revealed');
+    });
+
+    document.querySelectorAll('.settings-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchSettingsTab(btn.dataset.settingsTab));
+    });
+
+    document.querySelectorAll('#themePickerGrid .theme-option').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedThemeDraft = btn.dataset.themeChoice;
+        syncThemePickerUi(state.selectedThemeDraft);
+        applyPreferencesToUi();
+      });
+    });
+
+    document.getElementById('settingsOpenInsReminderBtn')?.addEventListener('click', () => {
+      closeSettingsModal();
+      openInsuranceReminderModal();
+    });
+
+    document.getElementById('settingsOpenBackupHistoryBtn')?.addEventListener('click', () => {
+      closeSettingsModal();
+      openBackupModal();
+    });
+
+    document.getElementById('restoreTrustBarBtn')?.addEventListener('click', () => {
+      const bar = document.getElementById('trustSetupBar');
+      if (bar) bar.classList.remove('hidden');
+      try { localStorage.removeItem('hl_hide_trust_bar'); } catch { /* ignore */ }
+      showToast('Quick Setup bar restored');
+    });
+
+    ['pointerdown', 'keydown', 'scroll'].forEach((evt) => {
+      window.addEventListener(evt, () => resetAutoLockTimer(), { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (
+        document.hidden &&
+        state.settings.security?.lockEnabled &&
+        state.settings.preferences?.lockOnBackground &&
+        getSessionToken()
+      ) {
+        lockWorkspaceNow();
+      }
+    });
     document.getElementById('sidebarLockBtn').addEventListener('click', lockWorkspaceNow);
     document.getElementById('headerLockBtn').addEventListener('click', lockWorkspaceNow);
     document.getElementById('lockNowModalBtn').addEventListener('click', lockWorkspaceNow);
@@ -2098,6 +2240,7 @@
     // Save Settings
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const hideBal = document.getElementById('hideBalancesPrefInput').checked;
       await apiRequest('/api/settings', {
         method: 'PUT',
         body: JSON.stringify({
@@ -2118,11 +2261,23 @@
             weekly: Number(document.getElementById('weeklyBudgetInput').value) || 0,
             monthly: Number(document.getElementById('monthlyBudgetInput').value) || 0,
             grocery: Number(document.getElementById('groceryBudgetInput').value) || 0
+          },
+          preferences: {
+            themePreset: state.selectedThemeDraft || 'indigo',
+            defaultPeriod: document.getElementById('defaultPeriodSelect').value || 'weekly',
+            budgetAlertPercent: Number(document.getElementById('budgetAlertPercentInput').value) || 80,
+            salaryCycleDay: Number(document.getElementById('salaryCycleDayInput').value) || 1,
+            hideBalances: hideBal,
+            compactMode: document.getElementById('compactModePrefInput').checked,
+            autoLockMinutes: Number(document.getElementById('autoLockMinutesSelect').value) || 0,
+            lockOnBackground: document.getElementById('lockOnBackgroundInput').checked
           }
         })
       });
+      state.privacyMasked = hideBal;
+      state.selectedThemeDraft = null;
       closeSettingsModal();
-      showToast('Account & budgets updated');
+      showToast('Settings saved');
       await loadDashboard();
     });
 
@@ -2154,7 +2309,6 @@
           trustBar.classList.add('hidden');
         }
       } catch { /* ignore */ }
-      document.getElementById('quickBankSetupBtn')?.addEventListener('click', openSettingsModal);
       document.getElementById('quickInsAlertBtn')?.addEventListener('click', openInsuranceReminderModal);
       document.getElementById('dismissTrustBarBtn')?.addEventListener('click', () => {
         trustBar.classList.add('hidden');
@@ -2316,6 +2470,16 @@
     });
 
     document.getElementById('clearAllBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('clearAllBtn');
+      const now = Date.now();
+      if (!state.clearArmedUntil || now > state.clearArmedUntil) {
+        state.clearArmedUntil = now + 5000;
+        btn.textContent = 'Tap Again to Confirm Clear';
+        showToast('Tap Clear All again within 5s to confirm');
+        return;
+      }
+      state.clearArmedUntil = 0;
+      btn.textContent = 'Clear All';
       await apiRequest('/api/clear', { method: 'POST' });
       closeSettingsModal();
       showToast('All entries cleared');

@@ -151,6 +151,7 @@
             <button type="button" class="btn btn-primary" id="openExpenseBtn" data-i18n="addExpense">+ Add Expense</button>
             <button type="button" class="btn btn-ghost" id="openSettingsBtn" data-i18n="budgetsBtn">Account, Budgets &amp; Lock</button>
             <button type="button" class="btn btn-secondary" id="openBackupModalBtn">💾 Backup</button>
+            <button type="button" class="btn btn-ghost" id="togglePrivacyMaskBtn" title="Hide or show monetary amounts">👁️ Hide Amounts</button>
             <button type="button" class="btn btn-ghost hidden" id="headerLockBtn" title="Lock Workspace">🔒 Lock</button>
             <a class="btn btn-ghost" id="exportCsvLink" href="/api/export.csv" data-i18n="exportCsv">Export CSV</a>
           </div>
@@ -891,143 +892,264 @@
     </div>
   </div>
 
-  <!-- Budgets, Account, Security & Backup Modal -->
+  <!-- Tabbed Settings, Account, Theme, Security & Backup Modal -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal modal-lg">
       <div class="modal-header">
         <div>
-          <h3 id="settingsModalTitle">Account, Budgets, Security &amp; Backup</h3>
-          <p class="panel-subtitle">Set available account balance, budgets, fingerprint/PIN security lock, or backups</p>
+          <h3 id="settingsModalTitle">⚙ HomeLedger Settings</h3>
+          <p class="panel-subtitle">Manage bank/UPI details, budgets, app theme, auto-lock security, and backups</p>
         </div>
         <button type="button" class="btn btn-icon" id="closeSettingsModalBtn" aria-label="Close modal">&times;</button>
       </div>
 
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="settings-tab-btn active" data-settings-tab="account" role="tab" aria-selected="true">🏦 Account &amp; UPI</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="budgets" role="tab" aria-selected="false">💰 Budgets &amp; Alerts</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="appearance" role="tab" aria-selected="false">🎨 Theme &amp; Display</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="security" role="tab" aria-selected="false">🔒 Lock &amp; Privacy</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="data" role="tab" aria-selected="false">💾 Backup &amp; Data</button>
+      </div>
+
       <form id="settingsForm" class="modal-body">
-        <div class="settings-section-title">Account Details &amp; Balance Settings</div>
-        <div class="form-grid">
-          <div class="form-field">
-            <label for="accountNameInput">Account Label</label>
-            <input type="text" id="accountNameInput" placeholder="Primary Household Bank" />
-          </div>
+        <!-- Tab 1: Account & UPI -->
+        <div class="settings-tab-pane" data-settings-pane="account">
+          <div class="settings-section-title">Account Details &amp; Balance Settings</div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="accountNameInput">Account Label</label>
+              <input type="text" id="accountNameInput" placeholder="Primary Household Bank" />
+            </div>
 
-          <div class="form-field">
-            <label for="accountHolderInput">Account Holder Name</label>
-            <input type="text" id="accountHolderInput" placeholder="e.g., Vasanth" />
-          </div>
+            <div class="form-field">
+              <label for="accountHolderInput">Account Holder Name</label>
+              <input type="text" id="accountHolderInput" placeholder="e.g., Vasanth" />
+            </div>
 
-          <div class="form-field">
-            <label for="bankNameInput">Bank Name</label>
-            <input type="text" id="bankNameInput" placeholder="e.g., State Bank of India / HDFC" />
-          </div>
+            <div class="form-field">
+              <label for="bankNameInput">Bank Name</label>
+              <input type="text" id="bankNameInput" placeholder="e.g., State Bank of India / HDFC" />
+            </div>
 
-          <div class="form-field">
-            <label for="accountNumberInput">Account Number</label>
-            <input type="text" id="accountNumberInput" placeholder="e.g., 123456789012" />
-          </div>
+            <div class="form-field">
+              <label for="accountNumberInput">Account Number</label>
+              <input type="text" id="accountNumberInput" placeholder="e.g., 123456789012" />
+            </div>
 
-          <div class="form-field">
-            <label for="ifscInput">IFSC Code</label>
-            <input type="text" id="ifscInput" placeholder="e.g., SBIN0001234" />
-          </div>
+            <div class="form-field">
+              <label for="ifscInput">IFSC Code</label>
+              <input type="text" id="ifscInput" placeholder="e.g., SBIN0001234" />
+            </div>
 
-          <div class="form-field">
-            <label for="ownerUpiInput">Your UPI ID</label>
-            <input type="text" id="ownerUpiInput" placeholder="e.g., name@okicici" />
-          </div>
+            <div class="form-field">
+              <label for="ownerUpiInput">Your UPI ID</label>
+              <input type="text" id="ownerUpiInput" placeholder="e.g., name@okicici" />
+            </div>
 
-          <div class="form-field">
-            <label for="openingBalanceInput">Base / Opening Bank Balance (<span class="currency-symbol">₹</span>)</label>
-            <input type="number" id="openingBalanceInput" step="0.01" />
-          </div>
+            <div class="form-field">
+              <label for="openingBalanceInput">Base / Opening Bank Balance (<span class="currency-symbol">₹</span>)</label>
+              <input type="number" id="openingBalanceInput" step="0.01" />
+            </div>
 
-          <div class="form-field">
-            <label for="cashInHandInput">Cash in Hand (<span class="currency-symbol">₹</span>)</label>
-            <input type="number" id="cashInHandInput" min="0" step="0.01" />
-          </div>
+            <div class="form-field">
+              <label for="cashInHandInput">Cash in Hand (<span class="currency-symbol">₹</span>)</label>
+              <input type="number" id="cashInHandInput" min="0" step="0.01" />
+            </div>
 
-          <div class="form-field span-2">
-            <label for="reservePercentInput">Emergency Reserve (%)</label>
-            <input type="number" id="reservePercentInput" min="0" max="80" step="1" />
-          </div>
-        </div>
-
-        <div class="settings-section-title">Currency &amp; Expense Budgets</div>
-        <div class="form-grid">
-          <div class="form-field span-2">
-            <label for="currencySelect">Currency Symbol</label>
-            <select id="currencySelect">
-              <option value="₹">₹ (INR — Indian Rupee)</option>
-              <option value="$">$ (USD — US Dollar)</option>
-              <option value="€">€ (EUR — Euro)</option>
-              <option value="£">£ (GBP — British Pound)</option>
-              <option value="¥">¥ (JPY — Yen)</option>
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label for="dailyBudgetInput">Daily Budget</label>
-            <input type="number" id="dailyBudgetInput" min="0" step="1" />
-          </div>
-
-          <div class="form-field">
-            <label for="weeklyBudgetInput">Weekly Budget</label>
-            <input type="number" id="weeklyBudgetInput" min="0" step="1" />
-          </div>
-
-          <div class="form-field">
-            <label for="monthlyBudgetInput">Monthly Budget</label>
-            <input type="number" id="monthlyBudgetInput" min="0" step="1" />
-          </div>
-
-          <div class="form-field">
-            <label for="groceryBudgetInput">Monthly Grocery Budget</label>
-            <input type="number" id="groceryBudgetInput" min="0" step="1" />
+            <div class="form-field span-2">
+              <label for="reservePercentInput">Emergency Reserve (%)</label>
+              <input type="number" id="reservePercentInput" min="0" max="80" step="1" />
+            </div>
           </div>
         </div>
 
-        <div class="security-box">
-          <div class="security-box-head">
+        <!-- Tab 2: Budgets & Alerts -->
+        <div class="settings-tab-pane hidden" data-settings-pane="budgets">
+          <div class="settings-section-title">Currency, Budgets &amp; Overspend Warnings</div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="currencySelect">Currency Symbol</label>
+              <select id="currencySelect">
+                <option value="₹">₹ (INR — Indian Rupee)</option>
+                <option value="$">$ (USD — US Dollar)</option>
+                <option value="€">€ (EUR — Euro)</option>
+                <option value="£">£ (GBP — British Pound)</option>
+                <option value="¥">¥ (JPY — Yen)</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="budgetAlertPercentInput">Warn When Budget Reaches (%)</label>
+              <select id="budgetAlertPercentInput">
+                <option value="70">70% used (Early Warning)</option>
+                <option value="80">80% used (Recommended)</option>
+                <option value="90">90% used (Strict)</option>
+                <option value="100">100% used (Only when exceeded)</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="dailyBudgetInput">Daily Budget</label>
+              <input type="number" id="dailyBudgetInput" min="0" step="1" />
+            </div>
+
+            <div class="form-field">
+              <label for="weeklyBudgetInput">Weekly Budget</label>
+              <input type="number" id="weeklyBudgetInput" min="0" step="1" />
+            </div>
+
+            <div class="form-field">
+              <label for="monthlyBudgetInput">Monthly Budget</label>
+              <input type="number" id="monthlyBudgetInput" min="0" step="1" />
+            </div>
+
+            <div class="form-field">
+              <label for="groceryBudgetInput">Monthly Grocery Budget</label>
+              <input type="number" id="groceryBudgetInput" min="0" step="1" />
+            </div>
+
+            <div class="form-field span-2">
+              <label for="salaryCycleDayInput">Expected Monthly Salary Day (1–28)</label>
+              <input type="number" id="salaryCycleDayInput" min="1" max="28" step="1" />
+            </div>
+          </div>
+
+          <div class="settings-shortcut-card">
             <div>
-              <strong>🔒 Security &amp; Fingerprint Lock</strong>
-              <p class="panel-subtitle" id="securityStatusText">App lock is currently disabled.</p>
+              <strong>🔔 Insurance Due Messages &amp; Phone Alerts</strong>
+              <p class="panel-subtitle">Customize SMS/WhatsApp templates and days before renewal due notifications.</p>
             </div>
-            <span class="kpi-pill" id="biometricSupportBadge">Checking biometric...</span>
-          </div>
-
-          <div class="security-controls">
-            <div class="pin-setup-row">
-              <input type="password" inputmode="numeric" maxlength="6" id="newPinInput" placeholder="Set 4–6 digit Security PIN" aria-label="Security PIN" />
-              <button type="button" class="btn btn-secondary btn-sm" id="savePinBtn">Enable PIN Lock</button>
-            </div>
-            <div class="security-btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="enableFingerprintBtn">Register Fingerprint Lock</button>
-              <button type="button" class="btn btn-secondary btn-sm hidden" id="fingerprintOnlyBtn">Fingerprint Only (Remove PIN)</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="lockNowModalBtn">Lock App Now</button>
-              <button type="button" class="btn btn-danger btn-sm hidden" id="disableSecurityBtn">Disable Lock</button>
-            </div>
-            <div class="panel-subtitle" id="securityFeedback"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="settingsOpenInsReminderBtn">Configure Messages</button>
           </div>
         </div>
 
-        <div class="danger-zone">
-          <div>
-            <strong>Backup, Restore &amp; Data Management</strong>
-            <p class="panel-subtitle">Download a verified JSON backup (saved in <code>data/backups</code>), restore from a backup file, or reset sample data.</p>
+        <!-- Tab 3: Theme & Display -->
+        <div class="settings-tab-pane hidden" data-settings-pane="appearance">
+          <div class="settings-section-title">App Theme &amp; Look</div>
+          <div class="theme-picker-grid" id="themePickerGrid">
+            <button type="button" class="theme-option active" data-theme-choice="indigo">
+              <span class="theme-swatch swatch-indigo"></span>
+              <span><strong>Royal Indigo</strong><small>Classic FinTech</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme-choice="emerald">
+              <span class="theme-swatch swatch-emerald"></span>
+              <span><strong>Forest Emerald</strong><small>Sri Vinayaga Style</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme-choice="ocean">
+              <span class="theme-swatch swatch-ocean"></span>
+              <span><strong>Ocean Blue</strong><small>Crisp Minimal</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme-choice="dark">
+              <span class="theme-swatch swatch-dark"></span>
+              <span><strong>Dark Onyx</strong><small>Night Eye-Care</small></span>
+            </button>
           </div>
-          <div class="danger-actions">
-            <a class="btn btn-secondary btn-sm" id="backupDownloadLink" href="/api/backup">Back up now (.json)</a>
-            <label class="btn btn-ghost btn-sm file-upload-btn">
-              Restore Backup
-              <input type="file" id="restoreBackupInput" accept="application/json,.json" hidden />
-            </label>
-            <button type="button" class="btn btn-ghost btn-sm" id="loadSampleBtn">Load Sample Data</button>
-            <button type="button" class="btn btn-danger btn-sm" id="clearAllBtn">Clear All</button>
+
+          <div class="settings-section-title">Display Preferences</div>
+          <div class="form-grid">
+            <div class="form-field span-2">
+              <label for="defaultPeriodSelect">Default Starting View on Launch</label>
+              <select id="defaultPeriodSelect">
+                <option value="daily">Daily Expenses</option>
+                <option value="weekly">Weekly Overview (Recommended)</option>
+                <option value="monthly">Monthly Full View</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label">
+                <input type="checkbox" id="hideBalancesPrefInput" />
+                <span><strong>Hide Balances by Default (₹••••)</strong></span>
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label">
+                <input type="checkbox" id="compactModePrefInput" />
+                <span><strong>Compact Density Mode</strong></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-shortcut-card">
+            <div>
+              <strong>✨ Quick Setup Privacy Strip</strong>
+              <p class="panel-subtitle">Show the quick-setup welcome bar at the top of Overview.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="restoreTrustBarBtn">Show Quick Strip</button>
+          </div>
+        </div>
+
+        <!-- Tab 4: Lock & Privacy -->
+        <div class="settings-tab-pane hidden" data-settings-pane="security">
+          <div class="security-box" style="margin-top:0;">
+            <div class="security-box-head">
+              <div>
+                <strong>🔒 Security &amp; Fingerprint Lock</strong>
+                <p class="panel-subtitle" id="securityStatusText">App lock is currently disabled.</p>
+              </div>
+              <span class="kpi-pill" id="biometricSupportBadge">Checking biometric...</span>
+            </div>
+
+            <div class="security-controls">
+              <div class="pin-setup-row">
+                <input type="password" inputmode="numeric" maxlength="6" id="newPinInput" placeholder="Set 4–6 digit Security PIN" aria-label="Security PIN" />
+                <button type="button" class="btn btn-secondary btn-sm" id="savePinBtn">Enable PIN Lock</button>
+              </div>
+              <div class="security-btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="enableFingerprintBtn">Register Fingerprint Lock</button>
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="fingerprintOnlyBtn">Fingerprint Only (Remove PIN)</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="lockNowModalBtn">Lock App Now</button>
+                <button type="button" class="btn btn-danger btn-sm hidden" id="disableSecurityBtn">Disable Lock</button>
+              </div>
+              <div class="panel-subtitle" id="securityFeedback"></div>
+            </div>
+          </div>
+
+          <div class="settings-section-title">Auto-Lock &amp; Privacy Guard</div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="autoLockMinutesSelect">Auto-Lock When Idle</label>
+              <select id="autoLockMinutesSelect">
+                <option value="0">Off (Manual lock only)</option>
+                <option value="1">After 1 minute idle</option>
+                <option value="5">After 5 minutes idle</option>
+                <option value="15">After 15 minutes idle</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label" style="padding-top:22px;">
+                <input type="checkbox" id="lockOnBackgroundInput" />
+                <span><strong>Lock When Switching App / Tab</strong></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Backup & Data -->
+        <div class="settings-tab-pane hidden" data-settings-pane="data">
+          <div class="danger-zone" style="margin-top:0;">
+            <div>
+              <strong>Backup, Restore &amp; Data Management</strong>
+              <p class="panel-subtitle">On-device database with daily automatic snapshots. Export JSON or CSV anytime.</p>
+            </div>
+            <div class="danger-actions">
+              <a class="btn btn-secondary btn-sm" id="backupDownloadLink" href="/api/backup">Back up now (.json)</a>
+              <button type="button" class="btn btn-secondary btn-sm" id="settingsOpenBackupHistoryBtn">🗂️ Backup History</button>
+              <label class="btn btn-ghost btn-sm file-upload-btn">
+                Restore Backup
+                <input type="file" id="restoreBackupInput" accept="application/json,.json" hidden />
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm" id="loadSampleBtn">Load Sample Data</button>
+              <button type="button" class="btn btn-danger btn-sm" id="clearAllBtn">Clear All</button>
+            </div>
           </div>
         </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="cancelSettingsBtn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Account &amp; Budgets</button>
+          <button type="submit" class="btn btn-primary" id="saveAllSettingsBtn">Save Settings</button>
         </div>
       </form>
     </div>

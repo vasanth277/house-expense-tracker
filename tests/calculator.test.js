@@ -12,6 +12,7 @@ const {
   buildSpendPlan,
   buildCategoryBoxesSummary,
   buildInsuranceDueAlerts,
+  normalizePreferences,
   expensesToCsv
 } = require('../lib/calculator');
 
@@ -269,4 +270,38 @@ test('buildInsuranceDueAlerts builds overdue, due today, and recurring due remin
   assert.match(alerts.dueAlerts[0].message, /Bike Policy \(₹2,500\.00\) 2 day\(s\) OVERDUE/);
   assert.equal(alerts.dueAlerts[1].title, 'Term Plan');
   assert.equal(alerts.dueAlerts[2].dueDate, '2026-12-11');
+});
+
+test('normalizePreferences clamps values and rejects invalid theme or default period', () => {
+  const clean = normalizePreferences({
+    themePreset: 'emerald',
+    defaultPeriod: 'monthly',
+    budgetAlertPercent: 90,
+    salaryCycleDay: 5,
+    hideBalances: true,
+    compactMode: true,
+    autoLockMinutes: 5,
+    lockOnBackground: true
+  });
+  assert.equal(clean.themePreset, 'emerald');
+  assert.equal(clean.defaultPeriod, 'monthly');
+  assert.equal(clean.budgetAlertPercent, 90);
+  assert.equal(clean.salaryCycleDay, 5);
+  assert.equal(clean.hideBalances, true);
+  assert.equal(clean.compactMode, true);
+  assert.equal(clean.autoLockMinutes, 5);
+  assert.equal(clean.lockOnBackground, true);
+
+  const clamped = normalizePreferences({
+    themePreset: 'unknown',
+    defaultPeriod: 'yearly',
+    budgetAlertPercent: 10,
+    salaryCycleDay: 99,
+    autoLockMinutes: 999
+  });
+  assert.equal(clamped.themePreset, 'indigo');
+  assert.equal(clamped.defaultPeriod, 'weekly');
+  assert.equal(clamped.budgetAlertPercent, 50);
+  assert.equal(clamped.salaryCycleDay, 28);
+  assert.equal(clamped.autoLockMinutes, 60);
 });
