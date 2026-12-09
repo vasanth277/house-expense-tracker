@@ -1,4 +1,4 @@
-const CACHE_NAME = 'homeledger-shell-v2';
+const CACHE_NAME = 'homeledger-shell-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,8 @@ const SHELL_ASSETS = [
   '/qr.js',
   '/i18n.js',
   '/icon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
   '/manifest.webmanifest'
 ];
 
