@@ -165,6 +165,24 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     const restored = await res.json();
     assert.equal(restored.count, 3);
 
+    // 9b. Auto-daily backup listing, manual create, download & restore by filename
+    res = await fetch(`${ctx.baseUrl}/api/backups/create`, { method: 'POST' });
+    assert.equal(res.status, 201);
+    const createdBackup = await res.json();
+    assert.ok(createdBackup.filename);
+    assert.ok(createdBackup.backups.length >= 2); // auto daily + manual
+
+    res = await fetch(`${ctx.baseUrl}/api/backups/${encodeURIComponent(createdBackup.filename)}/download`);
+    assert.equal(res.status, 200);
+    const downloadedBackup = await res.json();
+    assert.equal(downloadedBackup.expenses.length, 3);
+
+    res = await fetch(`${ctx.baseUrl}/api/backups/${encodeURIComponent(createdBackup.filename)}/restore`, {
+      method: 'POST'
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).count, 3);
+
     // 10. Account settings & PIN/Fingerprint security lifecycle (never leak pinHash/pinSalt or raw bank details)
     res = await fetch(`${ctx.baseUrl}/api/settings`, {
       method: 'PUT',

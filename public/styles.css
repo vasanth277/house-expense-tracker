@@ -1985,6 +1985,54 @@ body {
   background: var(--surface-alt);
 }
 
+.backup-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.backup-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+
+.backup-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.backup-row-meta strong {
+  font-size: 0.84rem;
+  color: var(--forest-900);
+}
+
+.backup-row-meta span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.backup-row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
 @media (max-width: 1120px) {
   .spend-plan-grid,
   .upi-modal-grid {

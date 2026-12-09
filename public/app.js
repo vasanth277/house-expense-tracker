@@ -141,6 +141,10 @@
       openSettingsModal();
       return;
     }
+    if (navKey === 'backup') {
+      openBackupModal();
+      return;
+    }
 
     state.workspace = navKey;
     document.querySelectorAll('[data-nav]').forEach((btn) => {
@@ -1090,6 +1094,53 @@
     paytmLink.href = links.paytmUri;
   }
 
+  function closeBackupModal() {
+    document.getElementById('backupModal').classList.add('hidden');
+  }
+
+  async function renderBackupHistory() {
+    const listEl = document.getElementById('backupHistoryList');
+    listEl.innerHTML = '<p class="panel-subtitle">Loading backups...</p>';
+    try {
+      const data = await apiRequest('/api/backups');
+      const backups = data.backups || [];
+      if (backups.length === 0) {
+        listEl.innerHTML = '<p class="panel-subtitle">No backups saved yet. Click "Back Up Now" above.</p>';
+        return;
+      }
+      const token = getSessionToken();
+      listEl.innerHTML = backups.map((b) => {
+        const kb = Math.max(1, Math.round((b.sizeBytes || 0) / 1024));
+        const dt = new Date(b.createdAt).toLocaleString();
+        const dlHref = `/api/backups/${encodeURIComponent(b.filename)}/download${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+        return `
+          <div class="backup-row">
+            <div class="backup-row-meta">
+              <strong>${escapeHtml(b.filename)}</strong>
+              <span>${escapeHtml(b.kind)} · ${kb} KB · ${escapeHtml(dt)}</span>
+            </div>
+            <div class="backup-row-actions">
+              <a class="btn btn-secondary btn-xs" href="${dlHref}">Download</a>
+              <button type="button" class="btn btn-ghost btn-xs" data-restore-file="${escapeHtml(b.filename)}">Restore</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch (err) {
+      listEl.innerHTML = `<p class="panel-subtitle">${escapeHtml(err.message || 'Failed to load backups')}</p>`;
+    }
+  }
+
+  function openBackupModal() {
+    const token = getSessionToken();
+    const quickDl = document.getElementById('quickDownloadBackupLink');
+    const csvDl = document.getElementById('backupModalCsvLink');
+    if (quickDl) quickDl.href = token ? `/api/backup?token=${encodeURIComponent(token)}` : '/api/backup';
+    if (csvDl) csvDl.href = token ? `/api/export.csv?token=${encodeURIComponent(token)}` : '/api/export.csv';
+    document.getElementById('backupModal').classList.remove('hidden');
+    renderBackupHistory();
+  }
+
   function openUpiModal(prefill = {}) {
     document.getElementById('upiFormError').classList.add('hidden');
     document.getElementById('upiLinkedExpenseId').value = prefill.linkedId || '';
@@ -1365,6 +1416,53 @@
     });
 
     document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('openBackupModalBtn').addEventListener('click', openBackupModal);
+    document.getElementById('closeBackupModalBtn').addEventListener('click', closeBackupModal);
+    document.getElementById('closeBackupDoneBtn').addEventListener('click', closeBackupModal);
+
+    document.getElementById('createBackupNowBtn').addEventListener('click', async () => {
+      try {
+        const res = await apiRequest('/api/backups/create', { method: 'POST' });
+        showToast(`Backup created (${res.count} entries)`);
+        await renderBackupHistory();
+      } catch (err) {
+        showToast(err.message || 'Backup failed');
+      }
+    });
+
+    document.getElementById('backupHistoryList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-restore-file]');
+      if (!btn) return;
+      const filename = btn.dataset.restoreFile;
+      try {
+        const res = await apiRequest(`/api/backups/${encodeURIComponent(filename)}/restore`, { method: 'POST' });
+        closeBackupModal();
+        showToast(`Restored ${res.count} entries from ${filename}`);
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message || 'Restore failed');
+      }
+    });
+
+    document.getElementById('modalRestoreBackupInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const res = await apiRequest('/api/restore', {
+          method: 'POST',
+          body: JSON.stringify(parsed)
+        });
+        closeBackupModal();
+        showToast(`Restored ${res.count} entries from file`);
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message || 'Invalid backup file');
+      } finally {
+        e.target.value = '';
+      }
+    });
     document.getElementById('openUpiModalBtn').addEventListener('click', () => openUpiModal());
     document.getElementById('spendPlanPayUpiBtn').addEventListener('click', () => openUpiModal());
     document.getElementById('closeUpiModalBtn').addEventListener('click', closeUpiModal);

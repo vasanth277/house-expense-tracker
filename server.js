@@ -83,6 +83,7 @@ function createAppServer(options = {}) {
   const dataFile = options.dataFile || path.join(dataDir, 'expenses.json');
   const publicDir = options.publicDir || path.join(__dirname, 'public');
   const store = new ExpenseStore(dataFile);
+  store.ensureDailyBackup();
   const activeTokens = new Set();
 
   function issueSessionToken() {
@@ -315,6 +316,48 @@ function createAppServer(options = {}) {
       if (pathname === '/api/clear' && method === 'POST') {
         store.clearExpenses();
         return sendJson(res, 200, { ok: true, count: 0 });
+      }
+
+      if (pathname === '/api/backups' && method === 'GET') {
+        store.ensureDailyBackup();
+        return sendJson(res, 200, { backups: store.listBackups() });
+      }
+
+      if (pathname === '/api/backups/create' && method === 'POST') {
+        const { filename, snapshot } = store.createBackupSnapshot('manual');
+        return sendJson(res, 201, {
+          ok: true,
+          filename,
+          count: snapshot.expenses.length,
+          backups: store.listBackups()
+        });
+      }
+
+      const backupDownloadMatch = pathname.match(/^\/api\/backups\/([^/]+)\/download$/);
+      if (backupDownloadMatch && method === 'GET') {
+        const filename = decodeURIComponent(backupDownloadMatch[1]);
+        const target = store.getBackupFilePath(filename);
+        if (!target) {
+          return sendJson(res, 404, { error: 'Backup file not found.' });
+        }
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${path.basename(target)}"`,
+          'Cache-Control': 'no-store'
+        });
+        fs.createReadStream(target).pipe(res);
+        return;
+      }
+
+      const backupRestoreMatch = pathname.match(/^\/api\/backups\/([^/]+)\/restore$/);
+      if (backupRestoreMatch && method === 'POST') {
+        const filename = decodeURIComponent(backupRestoreMatch[1]);
+        const restored = store.restoreFromBackupFile(filename);
+        if (!restored) {
+          return sendJson(res, 404, { error: 'Backup file not found.' });
+        }
+        return sendJson(res, 200, { ok: true, count: restored.expenses.length });
       }
 
       if (pathname === '/api/backup' && method === 'GET') {
