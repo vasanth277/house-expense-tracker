@@ -181,10 +181,19 @@ test('buildSpendPlan computes available balance, reserves, safe-to-spend, and da
   const summary = summarizeExpenses(entries, '2026-12-09', {});
   const plan = buildSpendPlan(summary, {
     accountName: 'Home Bank',
+    accountHolderName: 'Vasanth',
+    bankName: 'HDFC Bank',
+    accountNumber: '123456789012',
+    ifscCode: 'hdfc0001234',
+    upiId: 'vasanth@okhdfcbank',
     openingBalance: 10000,
     cashInHand: 2000,
     emergencyReservePercent: 20
   });
+
+  assert.equal(plan.accountNumberMasked, '•••• 9012');
+  assert.equal(plan.ifscCode, 'HDFC0001234');
+  assert.equal(plan.upiId, 'vasanth@okhdfcbank');
 
   // Bank = 10000 + (50000 - 15000) = 45000; Cash = 2000 -> totalAvailable = 47000
   assert.equal(plan.bankBalance, 45000);

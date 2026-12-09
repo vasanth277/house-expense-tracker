@@ -212,6 +212,7 @@
   function populateCategorySelects() {
     const filterEl = document.getElementById('categoryFilter');
     const quickEl = document.getElementById('quickCategorySelect');
+    const upiCatEl = document.getElementById('upiCategorySelect');
 
     const prevFilter = state.categoryFilter;
     const allCats = [...state.categories, ...state.incomeCategories];
@@ -222,6 +223,12 @@
     const prevQuickVal = quickEl.value || 'petty';
     quickEl.innerHTML = allCats.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
     quickEl.value = prevQuickVal;
+
+    if (upiCatEl) {
+      const prevUpiCat = upiCatEl.value || 'utilities';
+      upiCatEl.innerHTML = state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+      upiCatEl.value = prevUpiCat;
+    }
   }
 
   function updateProgress(fillEl, footEl, stats, budgetLabelPrefix) {
@@ -659,6 +666,7 @@
           </td>
           <td class="text-right">
             <div class="row-actions">
+              ${isPlanned && !isIncome ? `<button type="button" class="btn btn-upi btn-sm" data-action="pay-upi" data-id="${escapeHtml(exp.id)}">Pay UPI</button>` : ''}
               ${isPlanned && !isIncome ? `<button type="button" class="btn btn-secondary btn-sm" data-action="mark-paid" data-id="${escapeHtml(exp.id)}">Mark Paid</button>` : ''}
               <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-id="${escapeHtml(exp.id)}">Edit</button>
               <button type="button" class="btn btn-ghost btn-sm" data-action="duplicate" data-id="${escapeHtml(exp.id)}">Copy</button>
@@ -676,6 +684,12 @@
 
     document.getElementById('spendPlanSubtitle').textContent =
       `${sp.accountName} · Opening ${formatMoney(sp.openingBalance)} + Net Cash Flow`;
+    document.getElementById('acctHolderDisplay').textContent = sp.accountHolderName || 'Not set';
+    document.getElementById('acctBankDisplay').textContent = sp.bankName || 'Not set';
+    document.getElementById('acctNumDisplay').textContent = sp.accountNumberMasked || 'Not set';
+    document.getElementById('acctIfscDisplay').textContent = sp.ifscCode || 'Not set';
+    document.getElementById('acctUpiDisplay').textContent = sp.upiId || 'Not set';
+
     document.getElementById('spTotalAvailable').textContent = formatMoney(sp.totalAvailable);
     document.getElementById('spBankCashSplit').textContent =
       `Bank ${formatMoney(sp.bankBalance)} + Cash ${formatMoney(sp.cashInHand)}`;
@@ -920,6 +934,11 @@
   function openSettingsModal() {
     const acct = state.settings.account || {};
     document.getElementById('accountNameInput').value = acct.accountName || 'Primary Household Bank';
+    document.getElementById('accountHolderInput').value = acct.accountHolderName || '';
+    document.getElementById('bankNameInput').value = acct.bankName || '';
+    document.getElementById('accountNumberInput').value = acct.accountNumber || '';
+    document.getElementById('ifscInput').value = acct.ifscCode || '';
+    document.getElementById('ownerUpiInput').value = acct.upiId || '';
     document.getElementById('openingBalanceInput').value = acct.openingBalance ?? 0;
     document.getElementById('cashInHandInput').value = acct.cashInHand ?? 0;
     document.getElementById('reservePercentInput').value = acct.emergencyReservePercent ?? 20;
@@ -938,6 +957,52 @@
 
   function closeSettingsModal() {
     document.getElementById('settingsModal').classList.add('hidden');
+  }
+
+  function updateUpiPreview() {
+    const pa = document.getElementById('upiPayeeIdInput').value.trim();
+    const pn = document.getElementById('upiPayeeNameInput').value.trim() || 'Payee';
+    const am = Number(document.getElementById('upiAmountInput').value) || 0;
+    const tn = document.getElementById('upiNoteInput').value.trim() || pn;
+
+    const qrBox = document.getElementById('upiQrContainer');
+    const previewEl = document.getElementById('upiUriPreview');
+    const genericLink = document.getElementById('upiGenericLink');
+    const gpayLink = document.getElementById('upiGpayLink');
+    const phonepeLink = document.getElementById('upiPhonepeLink');
+    const paytmLink = document.getElementById('upiPaytmLink');
+
+    if (!pa || !window.HomeLedgerUPI) {
+      qrBox.innerHTML = '<span class="panel-subtitle">Enter Payee UPI ID to generate QR</span>';
+      previewEl.textContent = 'Enter UPI ID & amount to generate payment link';
+      [genericLink, gpayLink, phonepeLink, paytmLink].forEach((a) => { a.href = '#'; });
+      return;
+    }
+
+    const links = window.HomeLedgerUPI.buildUpiLinks({ pa, pn, am, tn });
+    qrBox.innerHTML = window.HomeLedgerUPI.renderQrSvg(links.upiUri, 184);
+    previewEl.textContent = links.upiUri;
+    genericLink.href = links.upiUri;
+    gpayLink.href = links.gpayUri;
+    phonepeLink.href = links.phonepeUri;
+    paytmLink.href = links.paytmUri;
+  }
+
+  function openUpiModal(prefill = {}) {
+    document.getElementById('upiFormError').classList.add('hidden');
+    document.getElementById('upiLinkedExpenseId').value = prefill.linkedId || '';
+    document.getElementById('upiPayeeNameInput').value = prefill.title || '';
+    document.getElementById('upiPayeeIdInput').value = prefill.pa || (state.settings.account?.upiId || '');
+    document.getElementById('upiAmountInput').value = prefill.amount || '';
+    document.getElementById('upiCategorySelect').value = prefill.category || 'utilities';
+    document.getElementById('upiNoteInput').value = prefill.notes || '';
+    updateUpiPreview();
+    document.getElementById('upiModal').classList.remove('hidden');
+    document.getElementById('upiPayeeNameInput').focus();
+  }
+
+  function closeUpiModal() {
+    document.getElementById('upiModal').classList.add('hidden');
   }
 
   async function runAiChat(question) {
@@ -1096,6 +1161,10 @@
           openExpenseModal({ mode: 'create', futurePreset: true });
           return;
         }
+        if (chip.dataset.quickUpi === 'true') {
+          openUpiModal();
+          return;
+        }
         document.getElementById('quickTitleInput').value = chip.dataset.quickTitle || '';
         document.getElementById('quickCategorySelect').value = chip.dataset.quickCat || 'petty';
         document.getElementById('quickAmountInput').value = chip.dataset.quickAmt || '';
@@ -1184,6 +1253,96 @@
     });
 
     document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('openUpiModalBtn').addEventListener('click', () => openUpiModal());
+    document.getElementById('spendPlanPayUpiBtn').addEventListener('click', () => openUpiModal());
+    document.getElementById('closeUpiModalBtn').addEventListener('click', closeUpiModal);
+    document.getElementById('cancelUpiBtn').addEventListener('click', closeUpiModal);
+
+    ['upiPayeeNameInput', 'upiPayeeIdInput', 'upiAmountInput', 'upiNoteInput'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', updateUpiPreview);
+    });
+
+    document.querySelectorAll('#upiForm .chip[data-upi-title]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.getElementById('upiPayeeNameInput').value = chip.dataset.upiTitle || '';
+        document.getElementById('upiCategorySelect').value = chip.dataset.upiCat || 'utilities';
+        document.getElementById('upiPayeeIdInput').value = chip.dataset.upiPa || '';
+        updateUpiPreview();
+        document.getElementById('upiAmountInput').focus();
+      });
+    });
+
+    document.getElementById('useMyUpiChip').addEventListener('click', () => {
+      const savedUpi = state.settings.account?.upiId || '';
+      if (!savedUpi) {
+        showToast('Save your UPI ID in Account Settings first');
+        return;
+      }
+      document.getElementById('upiPayeeIdInput').value = savedUpi;
+      updateUpiPreview();
+    });
+
+    document.getElementById('copyUpiLinkBtn').addEventListener('click', async () => {
+      const uri = document.getElementById('upiUriPreview').textContent;
+      if (!uri || !uri.startsWith('upi://')) return;
+      try {
+        await navigator.clipboard.writeText(uri);
+        showToast('UPI payment link copied');
+      } catch {
+        showToast('Copy link from preview box');
+      }
+    });
+
+    document.getElementById('upiForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('upiFormError');
+      errBox.classList.add('hidden');
+      try {
+        const linkedId = document.getElementById('upiLinkedExpenseId').value;
+        const title = document.getElementById('upiPayeeNameInput').value.trim();
+        const pa = document.getElementById('upiPayeeIdInput').value.trim();
+        const amount = Number(document.getElementById('upiAmountInput').value);
+        const category = document.getElementById('upiCategorySelect').value;
+        const note = document.getElementById('upiNoteInput').value.trim();
+
+        if (!pa.includes('@')) {
+          throw new Error('Please enter a valid UPI ID (e.g., name@bank).');
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+          throw new Error('Amount must be greater than 0.');
+        }
+
+        if (linkedId) {
+          await apiRequest(`/api/expenses/${encodeURIComponent(linkedId)}/mark-paid`, {
+            method: 'POST',
+            body: JSON.stringify({ date: state.referenceDate })
+          });
+          showToast(`Paid ${title} via UPI`);
+        } else {
+          await apiRequest('/api/expenses', {
+            method: 'POST',
+            body: JSON.stringify({
+              type: 'expense',
+              title,
+              category,
+              amount,
+              date: state.referenceDate,
+              paymentMethod: 'UPI / Bank',
+              frequency: 'one-time',
+              status: 'paid',
+              notes: `Paid via UPI (${pa})${note ? ' — ' + note : ''}`
+            })
+          });
+          showToast(`Recorded UPI payment to ${title}`);
+        }
+        closeUpiModal();
+        await loadDashboard();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
     document.getElementById('editAccountBalanceBtn').addEventListener('click', openSettingsModal);
     document.getElementById('sidebarLockBtn').addEventListener('click', lockWorkspaceNow);
     document.getElementById('headerLockBtn').addEventListener('click', lockWorkspaceNow);
@@ -1403,6 +1562,14 @@
           state.expandedRows.add(id);
         }
         renderLedger();
+      } else if (action === 'pay-upi') {
+        openUpiModal({
+          linkedId: expense.id,
+          title: expense.title,
+          amount: expense.amount,
+          category: expense.category === 'future' ? 'utilities' : expense.category,
+          notes: expense.notes || ''
+        });
       } else if (action === 'mark-paid') {
         await apiRequest(`/api/expenses/${encodeURIComponent(id)}/mark-paid`, {
           method: 'POST',
@@ -1433,6 +1600,11 @@
           currency: document.getElementById('currencySelect').value,
           account: {
             accountName: document.getElementById('accountNameInput').value.trim(),
+            accountHolderName: document.getElementById('accountHolderInput').value.trim(),
+            bankName: document.getElementById('bankNameInput').value.trim(),
+            accountNumber: document.getElementById('accountNumberInput').value.trim(),
+            ifscCode: document.getElementById('ifscInput').value.trim(),
+            upiId: document.getElementById('ownerUpiInput').value.trim(),
             openingBalance: Number(document.getElementById('openingBalanceInput').value) || 0,
             cashInHand: Number(document.getElementById('cashInHandInput').value) || 0,
             emergencyReservePercent: Number(document.getElementById('reservePercentInput').value) || 0

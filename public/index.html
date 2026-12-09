@@ -125,6 +125,7 @@
           </div>
 
           <div class="action-buttons">
+            <button type="button" class="btn btn-upi" id="openUpiModalBtn" data-i18n="payUpiBtn">Pay via UPI</button>
             <button type="button" class="btn btn-income" id="openSalaryBtn" data-i18n="addSalary">+ Add Salary</button>
             <button type="button" class="btn btn-secondary" id="openGroceryBtn" data-i18n="groceryBill">+ Grocery Bill</button>
             <button type="button" class="btn btn-primary" id="openExpenseBtn" data-i18n="addExpense">+ Add Expense</button>
@@ -231,7 +232,31 @@
           </div>
           <div class="spend-plan-actions">
             <span class="kpi-pill pill-emerald" id="spendPlanStatusPill">Comfortable Cushion</span>
+            <button type="button" class="btn btn-upi btn-sm" id="spendPlanPayUpiBtn">Pay via UPI</button>
             <button type="button" class="btn btn-secondary btn-sm" id="editAccountBalanceBtn">Edit Account &amp; Security</button>
+          </div>
+        </div>
+
+        <div class="account-details-strip" id="accountDetailsStrip">
+          <div class="acct-detail-item">
+            <span class="acct-detail-label">Account Holder</span>
+            <strong id="acctHolderDisplay">—</strong>
+          </div>
+          <div class="acct-detail-item">
+            <span class="acct-detail-label">Bank Name</span>
+            <strong id="acctBankDisplay">—</strong>
+          </div>
+          <div class="acct-detail-item">
+            <span class="acct-detail-label">Account No.</span>
+            <strong id="acctNumDisplay">Not set</strong>
+          </div>
+          <div class="acct-detail-item">
+            <span class="acct-detail-label">IFSC</span>
+            <strong id="acctIfscDisplay">—</strong>
+          </div>
+          <div class="acct-detail-item">
+            <span class="acct-detail-label">Linked UPI ID</span>
+            <strong id="acctUpiDisplay">Not set</strong>
           </div>
         </div>
 
@@ -293,6 +318,7 @@
               <button type="button" class="chip" data-quick-title="SIP / Savings" data-quick-cat="savings" data-quick-amt="">📈 SIP/Savings</button>
               <button type="button" class="chip chip-emerald" data-quick-salary="true">💼 Salary</button>
               <button type="button" class="chip chip-teal" data-quick-future="true">📅 Plan Future</button>
+              <button type="button" class="chip chip-upi" data-quick-upi="true">📱 Pay via UPI</button>
             </div>
           </form>
 
@@ -618,11 +644,36 @@
       </div>
 
       <form id="settingsForm" class="modal-body">
-        <div class="settings-section-title">Account Balance &amp; Spend Plan Settings</div>
+        <div class="settings-section-title">Account Details &amp; Balance Settings</div>
         <div class="form-grid">
           <div class="form-field">
-            <label for="accountNameInput">Account Name</label>
+            <label for="accountNameInput">Account Label</label>
             <input type="text" id="accountNameInput" placeholder="Primary Household Bank" />
+          </div>
+
+          <div class="form-field">
+            <label for="accountHolderInput">Account Holder Name</label>
+            <input type="text" id="accountHolderInput" placeholder="e.g., Vasanth" />
+          </div>
+
+          <div class="form-field">
+            <label for="bankNameInput">Bank Name</label>
+            <input type="text" id="bankNameInput" placeholder="e.g., State Bank of India / HDFC" />
+          </div>
+
+          <div class="form-field">
+            <label for="accountNumberInput">Account Number</label>
+            <input type="text" id="accountNumberInput" placeholder="e.g., 123456789012" />
+          </div>
+
+          <div class="form-field">
+            <label for="ifscInput">IFSC Code</label>
+            <input type="text" id="ifscInput" placeholder="e.g., SBIN0001234" />
+          </div>
+
+          <div class="form-field">
+            <label for="ownerUpiInput">Your UPI ID</label>
+            <input type="text" id="ownerUpiInput" placeholder="e.g., name@okicici" />
           </div>
 
           <div class="form-field">
@@ -635,7 +686,7 @@
             <input type="number" id="cashInHandInput" min="0" step="0.01" />
           </div>
 
-          <div class="form-field">
+          <div class="form-field span-2">
             <label for="reservePercentInput">Emergency Reserve (%)</label>
             <input type="number" id="reservePercentInput" min="0" max="80" step="1" />
           </div>
@@ -722,6 +773,80 @@
     </div>
   </div>
 
+  <!-- Pay via UPI App Modal -->
+  <div class="modal-backdrop hidden" id="upiModal" role="dialog" aria-modal="true" aria-labelledby="upiModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="upiModalTitle">Pay via UPI App</h3>
+          <p class="panel-subtitle">Scan QR code from any UPI app or launch GPay / PhonePe / Paytm directly</p>
+        </div>
+        <button type="button" class="btn btn-icon" id="closeUpiModalBtn" aria-label="Close modal">&times;</button>
+      </div>
+
+      <form id="upiForm" class="modal-body">
+        <input type="hidden" id="upiLinkedExpenseId" />
+
+        <div class="quick-chips" style="margin-top:0">
+          <span class="chip-label">Quick Payee:</span>
+          <button type="button" class="chip" data-upi-title="Current Bill (Electricity)" data-upi-cat="utilities" data-upi-pa="electricity@upi">⚡ Electricity</button>
+          <button type="button" class="chip" data-upi-title="Grocery Store Payment" data-upi-cat="groceries" data-upi-pa="groceries@upi">🛒 Groceries</button>
+          <button type="button" class="chip" data-upi-title="Insurance Premium" data-upi-cat="insurance" data-upi-pa="insurance@upi">🛡️ Insurance</button>
+          <button type="button" class="chip" data-upi-title="Travel / Auto Payment" data-upi-cat="travel" data-upi-pa="travel@upi">🚕 Travel</button>
+          <button type="button" class="chip chip-emerald" id="useMyUpiChip">Use My Saved UPI</button>
+        </div>
+
+        <div class="upi-modal-grid">
+          <div class="form-grid">
+            <div class="form-field span-2">
+              <label for="upiPayeeNameInput">Payee / Expense Title *</label>
+              <input type="text" id="upiPayeeNameInput" required placeholder="e.g., TANGEDCO Current Bill, Local Kirana" />
+            </div>
+
+            <div class="form-field span-2">
+              <label for="upiPayeeIdInput">Payee UPI ID (VPA) *</label>
+              <input type="text" id="upiPayeeIdInput" required placeholder="e.g., merchant@okicici or 9876543210@ybl" />
+            </div>
+
+            <div class="form-field">
+              <label for="upiAmountInput">Amount (<span class="currency-symbol">₹</span>) *</label>
+              <input type="number" id="upiAmountInput" step="0.01" min="1" required placeholder="0.00" />
+            </div>
+
+            <div class="form-field">
+              <label for="upiCategorySelect">Category *</label>
+              <select id="upiCategorySelect" required></select>
+            </div>
+
+            <div class="form-field span-2">
+              <label for="upiNoteInput">Payment Note / Reference</label>
+              <input type="text" id="upiNoteInput" placeholder="e.g., December bill payment" />
+            </div>
+          </div>
+
+          <div class="upi-qr-card">
+            <div id="upiQrContainer" class="upi-qr-box"></div>
+            <div class="upi-uri-preview" id="upiUriPreview">Enter UPI ID &amp; amount to generate QR</div>
+            <div class="upi-app-buttons">
+              <a class="btn btn-primary btn-sm" id="upiGenericLink" href="#">Open UPI App</a>
+              <a class="btn btn-secondary btn-sm" id="upiGpayLink" href="#">GPay</a>
+              <a class="btn btn-secondary btn-sm" id="upiPhonepeLink" href="#">PhonePe</a>
+              <a class="btn btn-secondary btn-sm" id="upiPaytmLink" href="#">Paytm</a>
+              <button type="button" class="btn btn-ghost btn-sm" id="copyUpiLinkBtn">Copy UPI Link</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-error hidden" id="upiFormError"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelUpiBtn">Cancel</button>
+          <button type="submit" class="btn btn-upi">Confirm &amp; Record Paid via UPI</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Sri Vinayaga Finance Style Fingerprint & PIN Lock Screen -->
   <div class="biometric-lock-page hidden" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockScreenTitle">
     <div class="biometric-lock-card">
@@ -742,6 +867,7 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/i18n.js"></script>
+  <script src="/qr.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
