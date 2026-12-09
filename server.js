@@ -349,7 +349,8 @@ function createAppServer(options = {}) {
           const ext = path.extname(resolved).toLowerCase();
           res.writeHead(200, {
             ...SECURITY_HEADERS,
-            'Content-Type': MIME_TYPES[ext] || 'application/octet-stream'
+            'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+            'Cache-Control': 'no-store'
           });
           fs.createReadStream(resolved).pipe(res);
           return;

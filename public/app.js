@@ -153,7 +153,13 @@
     if (navKey === 'overview') {
       banner.classList.add('hidden');
       state.categoryFilter = 'all';
-      loadDashboard();
+      state.search = '';
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl) searchEl.value = '';
+      setActivePeriodTab('weekly');
+      loadDashboard().then(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
     } else if (navKey === 'household') {
       setActivePeriodTab('monthly');
       state.categoryFilter = 'group:household';
@@ -1158,7 +1164,12 @@
       document.getElementById('mobileLanguageSelect').addEventListener('change', (e) => syncLang(e.target.value));
     }
 
-    // Sidebar & Mobile Bottom Nav
+    // Sidebar & Mobile Bottom Nav + Brand home click
+    document.querySelectorAll('.brand').forEach((el) => {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => applyWorkspaceNav('overview'));
+    });
+
     document.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.addEventListener('click', () => applyWorkspaceNav(btn.dataset.nav));
     });
