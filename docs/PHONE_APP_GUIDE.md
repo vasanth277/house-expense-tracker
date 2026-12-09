@@ -1,20 +1,26 @@
-# Using HomeLedger Directly on Your Phone (No Laptop Server Needed)
+# Using HomeLedger Directly on Your Phone (No Server Needed)
 
-HomeLedger runs **100% standalone on your Android phone** with its own on-device storage, offline AI Smart Entry, Separate Category Boxes (Household, Travel, Insurances, Shopping), Salary & Savings, UPI QR & Direct App Launching (GPay / PhonePe / Paytm), and Phone Fingerprint Lock.
+HomeLedger runs **100% on your phone** using an on-device phone database (`homeledger-phone-db` in IndexedDB with `localStorage` fallback). You do **not** need any cloud server or laptop running.
 
-## Option 1: Install as an Android App (`.apk`)
-1. Open your GitHub repository (`https://github.com/vasanth277/house-expense-tracker`) -> **Actions** -> latest **CI & Android APK** run -> download **`homeledger-android-apk`** (`app-debug.apk`).
-2. Copy `app-debug.apk` to your Android phone and tap to install (allow **Install unknown apps** if prompted).
-3. Open **HomeLedger** on your phone. Everything works offline with zero server needed!
-   - Clicking **Pay via UPI** / **GPay** / **PhonePe** / **Paytm** launches your installed UPI app directly!
-   - Enable **Phone Fingerprint / Biometric Lock** or **Security PIN** in **Settings & Security**.
+## Option 1: Install as an Android App (`.apk`) via GitHub Actions
+Like **Sri Vinayaga Finance**, pushing to `main` runs **GitHub Actions → CI & Android APK** (`.github/workflows/ci.yml`), which runs all tests and builds your Android app automatically:
+1. Open your GitHub repository → **Actions** → latest **CI & Android APK** run.
+2. Download the **`homeledger-android-apk`** artifact (`app-debug.apk`).
+3. Copy `app-debug.apk` to your Android phone and tap it to install (allow **Install unknown apps** if Android prompts).
+4. Open **HomeLedger** on your phone:
+   - Shows **Phone database ready**.
+   - Stores all household expenses, salary, insurance, budgets, bank/UPI settings, PIN/fingerprint lock, and automatic daily backups directly on your phone.
+   - **UPI Quick Pay** launches GPay, PhonePe, Paytm, or any UPI app directly.
 
-## Option 2: Wi-Fi / LAN Mode (Share with Family Phones)
-Double-click `Start Shared WiFi Server.bat` on your Windows laptop and open the printed `http://<laptop-ip>:3456` address from any phone on the same Wi-Fi.
+## Option 2: Offline Phone Web Bundle (Zero Server)
+GitHub Actions also builds the static offline bundle in the **`homeledger-offline-phone-web`** artifact (`npm run build` → `dist/`).
+- You can drop `dist/` onto any static HTTPS host or open it directly on mobile — HomeLedger auto-activates **Phone database ready** mode (`window.__HOMELEDGER_PHONE_ACTIVE__ = true`) and saves everything inside the phone's `homeledger-phone-db` IndexedDB storage.
 
-## Option 3: Free HTTPS Phone PWA (GitHub Pages or Render)
-- **GitHub Pages (Free HTTPS)**: Enable **Settings -> Pages -> Source: GitHub Actions** once on `https://github.com/vasanth277/house-expense-tracker/settings/pages` and your phone app goes live at `https://vasanth277.github.io/house-expense-tracker/` (auto-switches to offline on-device mode).
-- **Render Cloud Server (`render.yaml`)**: Use the **Deploy to Render** button in `README.md` (Singapore region + `/var/data` persistent disk) for shared server sync across devices, then tap **Install app** / **Add to Home Screen**.
+## Option 3: Local PC App + Optional Home Wi-Fi Sharing
+- Double-click `Start HomeLedger.bat` (or `Install Desktop Shortcut.bat`) to run HomeLedger as a standalone Windows desktop app storing data locally in `data/expenses.json`.
+- Double-click `Start Shared WiFi Server.bat` to open HomeLedger on your phone over your local home Wi-Fi network without the internet.
 
-## Moving Data Between Laptop and Phone
-- Use **💾 Backup** -> **⬇ Download Latest (.json)** on one device, transfer the `.json` file, and use **💾 Backup** -> **⬆ Restore from File (.json)** on the other device.
+## Backups & Moving Data Between Phone and PC
+1. On either device, open **Backup & Restore** → **Create Backup Now** or **Download Full Backup (.json)**.
+2. Copy the `.json` backup file to your phone or PC and click **Restore from File** (or paste JSON).
+3. Both the offline phone database and the Windows app use the exact same backup format.

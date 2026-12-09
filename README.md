@@ -24,13 +24,11 @@ node server.js
 
 Open `http://127.0.0.1:3456` in Chrome or Edge and click **Install HomeLedger** in the address bar (or **📲 Install as App** in the sidebar) to install it as a native-style PWA.
 
-## Deploy to the Cloud (Render Blueprint for Phone & Anywhere Access)
+## Phone App Deployment via GitHub Actions (No Server Needed)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vasanth277/house-expense-tracker)
-
-1. Click **Deploy to Render** above (uses the included [`render.yaml`](render.yaml) with a 1 GB persistent disk at `/opt/render/project/src/data`).
-2. Once live over HTTPS, open your Render URL on Android Chrome or iPhone Safari and tap **Install app** / **Add to Home Screen**.
-3. Enable **Fingerprint / PIN Security Lock** in **Settings & Security** to protect your household & bank details.
+1. Push to `main` on GitHub — **Actions → CI & Android APK** (`.github/workflows/ci.yml`) automatically runs all tests, builds the static offline bundle (`homeledger-offline-phone-web`), and builds the Android APK (`homeledger-android-apk`).
+2. Download `app-debug.apk` from the **CI & Android APK** workflow run and install it directly on your Android phone.
+3. All records, budgets, UPI & bank settings, PIN/fingerprint lock, and automatic daily backups live **on your phone** in the `homeledger-phone-db` database (IndexedDB + `localStorage` fallback), with zero external server required. See [`docs/PHONE_APP_GUIDE.md`](docs/PHONE_APP_GUIDE.md) for details.
 
 ## Running Tests
 

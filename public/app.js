@@ -1981,6 +1981,12 @@
 
   async function bootstrapApp() {
     // Intercept download links when running in offline phone / static host mode
+    if (window.__HOMELEDGER_PHONE_ACTIVE__) {
+      const statusLabel = document.querySelector('[data-i18n="serverOnline"]');
+      if (statusLabel) statusLabel.textContent = 'Phone database ready';
+      const compactLabel = document.querySelector('.server-status.compact span:last-child');
+      if (compactLabel) compactLabel.textContent = 'Phone DB';
+    }
     document.addEventListener('click', (e) => {
       const link = e.target.closest('a[href*="/api/export.csv"], a[href*="/api/backup"]');
       if (!link || !window.__HOMELEDGER_PHONE_ACTIVE__) return;

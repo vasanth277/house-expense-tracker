@@ -4,10 +4,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPhoneEngine } = require('../public/phone-engine');
 
-test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock, and backup in localStorage', async () => {
+test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock, and backup in phone database', async () => {
   const engine = createPhoneEngine();
 
-  let res = await engine.handleRequest('/api/dashboard?date=2026-12-09&period=weekly');
+  let res = await engine.handleRequest('/api/health');
+  assert.equal(res.status, 200);
+  const health = await res.json();
+  assert.equal(health.mode, 'on-device');
+  assert.equal(health.database, 'homeledger-phone-db');
+
+  res = await engine.handleRequest('/api/dashboard?date=2026-12-09&period=weekly');
   assert.equal(res.status, 200);
   const dash = await res.json();
   assert.ok(dash.summary.monthly.incomeTotal >= 55000);

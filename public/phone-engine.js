@@ -12,6 +12,58 @@
 
   const STORAGE_KEY = 'homeledger_phone_data_v1';
   const BACKUPS_KEY = 'homeledger_phone_backups_v1';
+  const IDB_NAME = 'homeledger-phone-db';
+  const IDB_VERSION = 1;
+  const IDB_STORE = 'kv';
+
+  function openPhoneDb() {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const idb = req.result;
+          if (!idb.objectStoreNames.contains(IDB_STORE)) {
+            idb.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbGetValue(key) {
+    const idb = await openPhoneDb();
+    if (!idb) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = idb.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result ?? null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbPutValue(key, value) {
+    const idb = await openPhoneDb();
+    if (!idb) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
 
   const DEFAULT_ACCOUNT = {
     accountName: 'Primary Household Bank',
@@ -92,8 +144,42 @@
   }
 
   function createPhoneEngine(storageImpl) {
+    const usePhoneIdb = !storageImpl && typeof indexedDB !== 'undefined';
     const storage = storageImpl || (typeof window !== 'undefined' && window.localStorage ? window.localStorage : createMemoryStorage());
     const activeTokens = new Set();
+    let idbReadyPromise = null;
+
+    function ensurePhoneDbReady() {
+      if (!usePhoneIdb) return Promise.resolve();
+      if (!idbReadyPromise) {
+        idbReadyPromise = (async () => {
+          try {
+            if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+              navigator.storage.persist().catch(() => {});
+            }
+            const [dbStateRaw, dbBackupsRaw] = await Promise.all([
+              idbGetValue(STORAGE_KEY),
+              idbGetValue(BACKUPS_KEY)
+            ]);
+            if (dbStateRaw) {
+              storage.setItem(STORAGE_KEY, dbStateRaw);
+            } else {
+              const lsRaw = storage.getItem(STORAGE_KEY);
+              if (lsRaw) await idbPutValue(STORAGE_KEY, lsRaw);
+            }
+            if (dbBackupsRaw) {
+              storage.setItem(BACKUPS_KEY, dbBackupsRaw);
+            } else {
+              const lsBackups = storage.getItem(BACKUPS_KEY);
+              if (lsBackups) await idbPutValue(BACKUPS_KEY, lsBackups);
+            }
+          } catch {
+            // Fall back cleanly to localStorage / memory storage
+          }
+        })();
+      }
+      return idbReadyPromise;
+    }
 
     function readState() {
       const raw = storage.getItem(STORAGE_KEY);
@@ -107,7 +193,9 @@
           },
           expenses: buildSeedExpenses()
         };
-        storage.setItem(STORAGE_KEY, JSON.stringify(initial));
+        const serialized = JSON.stringify(initial);
+        storage.setItem(STORAGE_KEY, serialized);
+        if (usePhoneIdb) idbPutValue(STORAGE_KEY, serialized);
         ensureDailyBackup(initial);
         return initial;
       }
@@ -116,7 +204,9 @@
     }
 
     function writeState(data) {
-      storage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const serialized = JSON.stringify(data);
+      storage.setItem(STORAGE_KEY, serialized);
+      if (usePhoneIdb) idbPutValue(STORAGE_KEY, serialized);
     }
 
     function publicSettings(s) {
@@ -150,7 +240,9 @@
     }
 
     function writeBackups(list) {
-      storage.setItem(BACKUPS_KEY, JSON.stringify(list.slice(0, 20)));
+      const serialized = JSON.stringify(list.slice(0, 20));
+      storage.setItem(BACKUPS_KEY, serialized);
+      if (usePhoneIdb) idbPutValue(BACKUPS_KEY, serialized);
     }
 
     function ensureDailyBackup(currentData) {
@@ -198,6 +290,7 @@
     }
 
     async function handleRequest(urlStr, options = {}) {
+      await ensurePhoneDbReady();
       const reqUrl = new URL(urlStr, 'https://homeledger.local');
       const pathname = reqUrl.pathname;
       const method = (options.method || 'GET').toUpperCase();
@@ -206,7 +299,12 @@
       const data = readState();
 
       if (pathname === '/api/health' && method === 'GET') {
-        return jsonResp(200, { ok: true, today: calc.todayDateString(), mode: 'phone-offline' });
+        return jsonResp(200, {
+          ok: true,
+          today: calc.todayDateString(),
+          mode: 'on-device',
+          database: IDB_NAME
+        });
       }
 
       if (pathname === '/api/security/status' && method === 'GET') {

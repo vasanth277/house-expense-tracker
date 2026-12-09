@@ -17,6 +17,14 @@ jobs:
           node-version: "22"
       - name: Run unit, AI, UPI & API tests
         run: npm test
+      - name: Build static offline phone web bundle
+        run: npm run build
+      - name: Upload offline phone bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: homeledger-offline-phone-web
+          path: dist
+          retention-days: 30
 
   android-apk:
     needs: verify
