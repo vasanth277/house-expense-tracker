@@ -34,25 +34,29 @@
           <span class="nav-icon" aria-hidden="true">⌂</span>
           <span data-i18n="navOverview">Overview</span>
         </button>
-        <button type="button" class="nav-link" data-nav="account">
-          <span class="nav-icon" aria-hidden="true">🏦</span>
-          <span data-i18n="navAccount">Account &amp; Spend Plan</span>
+        <button type="button" class="nav-link" data-nav="household">
+          <span class="nav-icon" aria-hidden="true">🏠</span>
+          <span data-i18n="navHousehold">Household Expenses</span>
         </button>
-        <button type="button" class="nav-link" data-nav="boxes">
-          <span class="nav-icon" aria-hidden="true">▦</span>
-          <span>Separate Category Boxes</span>
+        <button type="button" class="nav-link" data-nav="travel">
+          <span class="nav-icon" aria-hidden="true">🚗</span>
+          <span data-i18n="navTravel">Travel Expenses</span>
         </button>
-        <button type="button" class="nav-link" data-nav="groceries">
-          <span class="nav-icon" aria-hidden="true">🛒</span>
-          <span data-i18n="navGroceries">Groceries &amp; Daily</span>
+        <button type="button" class="nav-link" data-nav="insurances">
+          <span class="nav-icon" aria-hidden="true">🛡️</span>
+          <span data-i18n="navInsurances">Insurances</span>
         </button>
-        <button type="button" class="nav-link" data-nav="bills">
-          <span class="nav-icon" aria-hidden="true">⚡</span>
-          <span data-i18n="navBills">Bills, Insurance &amp; Travel</span>
+        <button type="button" class="nav-link" data-nav="shopping">
+          <span class="nav-icon" aria-hidden="true">🛍️</span>
+          <span data-i18n="navShopping">Shopping Expenses</span>
         </button>
         <button type="button" class="nav-link" data-nav="income">
           <span class="nav-icon" aria-hidden="true">₹</span>
           <span data-i18n="navSalary">Salary &amp; Income</span>
+        </button>
+        <button type="button" class="nav-link" data-nav="account">
+          <span class="nav-icon" aria-hidden="true">🏦</span>
+          <span data-i18n="navAccount">Account &amp; Spend Plan</span>
         </button>
         <button type="button" class="nav-link" data-nav="future">
           <span class="nav-icon" aria-hidden="true">◷</span>
@@ -68,7 +72,7 @@
         </button>
         <button type="button" class="nav-link" data-nav="settings">
           <span class="nav-icon" aria-hidden="true">⚙</span>
-          <span data-i18n="navSettings">Settings &amp; Backup</span>
+          <span data-i18n="navSettings">Settings &amp; Security</span>
         </button>
       </nav>
 
@@ -176,7 +180,7 @@
         </article>
 
         <!-- Box 2: Household Expenses (Groceries, Electricity, House Rent) -->
-        <article class="cat-hub cat-hub-household">
+        <article class="cat-hub cat-hub-household" id="boxHousehold">
           <div class="cat-hub-head">
             <div>
               <span class="cat-hub-badge">HOUSEHOLD BOX</span>
@@ -257,7 +261,7 @@
         </article>
 
         <!-- Box 3: Travel Expenses (Separate) -->
-        <article class="cat-hub cat-hub-travel">
+        <article class="cat-hub cat-hub-travel" id="boxTravel">
           <div class="cat-hub-head">
             <div>
               <span class="cat-hub-badge">TRAVEL BOX</span>
@@ -282,7 +286,7 @@
         </article>
 
         <!-- Box 4: Insurances (All Types Separate) -->
-        <article class="cat-hub cat-hub-insurance">
+        <article class="cat-hub cat-hub-insurance" id="boxInsurances">
           <div class="cat-hub-head">
             <div>
               <span class="cat-hub-badge">INSURANCES BOX</span>
@@ -359,7 +363,7 @@
         </article>
 
         <!-- Box 5: Shopping Expenses (Separate) -->
-        <article class="cat-hub cat-hub-shopping">
+        <article class="cat-hub cat-hub-shopping" id="boxShopping">
           <div class="cat-hub-head">
             <div>
               <span class="cat-hub-badge">SHOPPING BOX</span>
@@ -668,21 +672,21 @@
         <span class="nav-icon" aria-hidden="true">⌂</span>
         <span class="nav-label" data-i18n="mobileHome">Home</span>
       </button>
-      <button type="button" class="nav-link" data-nav="groceries">
-        <span class="nav-icon" aria-hidden="true">🛒</span>
-        <span class="nav-label" data-i18n="mobileGrocery">Grocery</span>
+      <button type="button" class="nav-link" data-nav="household">
+        <span class="nav-icon" aria-hidden="true">🏠</span>
+        <span class="nav-label" data-i18n="mobileHousehold">House</span>
       </button>
-      <button type="button" class="nav-link" data-nav="bills">
-        <span class="nav-icon" aria-hidden="true">⚡</span>
-        <span class="nav-label" data-i18n="mobileBills">Bills</span>
+      <button type="button" class="nav-link" data-nav="travel">
+        <span class="nav-icon" aria-hidden="true">🚗</span>
+        <span class="nav-label" data-i18n="mobileTravel">Travel</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="insurances">
+        <span class="nav-icon" aria-hidden="true">🛡️</span>
+        <span class="nav-label" data-i18n="mobileInsurance">Insure</span>
       </button>
       <button type="button" class="nav-link" data-nav="income">
         <span class="nav-icon" aria-hidden="true">₹</span>
         <span class="nav-label" data-i18n="mobileSalary">Salary</span>
-      </button>
-      <button type="button" class="nav-link" data-nav="future">
-        <span class="nav-icon" aria-hidden="true">◷</span>
-        <span class="nav-label" data-i18n="mobileFuture">Future</span>
       </button>
       <button type="button" class="nav-link" data-nav="settings">
         <span class="nav-icon" aria-hidden="true">⚙</span>

@@ -148,24 +148,41 @@
       banner.classList.add('hidden');
       state.categoryFilter = 'all';
       loadDashboard();
+    } else if (navKey === 'household') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'group:household';
+      bannerText.textContent = 'Household Expenses Workspace — Groceries, Electricity, House Rent & Daily/Small';
+      banner.classList.remove('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('boxHousehold').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else if (navKey === 'travel') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'travel';
+      bannerText.textContent = 'Travel Expenses Workspace — Separate Fuel, Metro, Bus, Cab & Trips';
+      banner.classList.remove('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('boxTravel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else if (navKey === 'insurances') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'group:insurance';
+      bannerText.textContent = 'Insurances Workspace — Health, Life/Term, Vehicle & Home policies kept separate';
+      banner.classList.remove('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('boxInsurances').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else if (navKey === 'shopping') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'shopping';
+      bannerText.textContent = 'Shopping Expenses Workspace — Separate Personal, Apparel & Home Orders';
+      banner.classList.remove('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('boxShopping').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } else if (navKey === 'account') {
       banner.classList.add('hidden');
       document.getElementById('spendPlanSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (navKey === 'boxes') {
-      banner.classList.add('hidden');
-      document.getElementById('categoryBoxesSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (navKey === 'groceries') {
-      setActivePeriodTab('monthly');
-      state.categoryFilter = 'groceries';
-      bannerText.textContent = 'Groceries & Daily Workspace — Monthly Grocery entries & itemized bills';
-      banner.classList.remove('hidden');
-      loadDashboard();
-    } else if (navKey === 'bills') {
-      setActivePeriodTab('monthly');
-      state.categoryFilter = 'utilities';
-      bannerText.textContent = 'Bills, Insurance & Travel Workspace — Filtered to Current & Utility Bills (switch category filter below for Insurance / Travel / EMI)';
-      banner.classList.remove('hidden');
-      loadDashboard();
     } else if (navKey === 'income') {
       setActivePeriodTab('income');
       state.categoryFilter = 'all';
@@ -246,7 +263,10 @@
 
     const prevFilter = state.categoryFilter;
     const allCats = [...state.categories, ...state.incomeCategories];
-    filterEl.innerHTML = '<option value="all">All Categories</option>' +
+    filterEl.innerHTML =
+      '<option value="all">All Categories</option>' +
+      '<option value="group:household">All Household (Groceries, Electricity, Rent, Daily)</option>' +
+      '<option value="group:insurance">All Insurances (Health, Life, Vehicle, Home)</option>' +
       allCats.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
     filterEl.value = prevFilter;
 

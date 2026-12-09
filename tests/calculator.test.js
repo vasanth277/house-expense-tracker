@@ -229,4 +229,9 @@ test('buildCategoryBoxesSummary separates Household, Travel, Insurance types, an
   assert.equal(boxes.insurance.monthly, 2000);
   assert.equal(boxes.shopping.daily, 1800);
   assert.equal(boxes.overall.total, 17820);
+
+  const hhOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09', category: 'group:household' });
+  assert.equal(hhOnly.length, 3);
+  const insOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09', category: 'group:insurance' });
+  assert.equal(insOnly.length, 2);
 });
