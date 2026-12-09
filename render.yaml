@@ -3,13 +3,17 @@ services:
     name: homeledger-app
     runtime: node
     plan: starter
+    region: singapore
     buildCommand: npm test
-    startCommand: node server.js
+    startCommand: npm start
     healthCheckPath: /api/health
-    envVars:
-      - key: DATA_DIR
-        value: /opt/render/project/src/data
+    autoDeployTrigger: off
     disk:
       name: homeledger-data
-      mountPath: /opt/render/project/src/data
+      mountPath: /var/data
       sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data

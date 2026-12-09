@@ -374,6 +374,21 @@
         return jsonResp(200, { backups: list });
       }
 
+      if (pathname === '/api/backup' && method === 'GET') {
+        const snap = { app: 'HomeLedger', version: 1, exportedAt: new Date().toISOString(), settings: publicSettings(data.settings), expenses: data.expenses };
+        return jsonResp(200, snap);
+      }
+
+      if (pathname === '/api/export.csv' && method === 'GET') {
+        const refDate = reqUrl.searchParams.get('date') || calc.todayDateString();
+        const period = reqUrl.searchParams.get('period') || 'all';
+        const category = reqUrl.searchParams.get('category') || 'all';
+        const search = reqUrl.searchParams.get('search') || '';
+        const filtered = calc.filterExpenses(data.expenses, { period, date: refDate, category, search });
+        const csv = calc.expensesToCsv(filtered);
+        return { ok: true, status: 200, json: async () => ({ csv }), text: async () => csv };
+      }
+
       if (pathname === '/api/backups/create' && method === 'POST') {
         const snap = { app: 'HomeLedger', version: 1, exportedAt: new Date().toISOString(), settings: publicSettings(data.settings), expenses: data.expenses };
         const content = JSON.stringify(snap, null, 2);
@@ -428,12 +443,19 @@
     return { handleRequest, readState };
   }
 
-  // Activate fetch interception automatically in Phone / Android WebView / static file mode
+  // Activate fetch interception automatically in Phone / Android WebView / static hosting mode
   if (typeof window !== 'undefined') {
+    const host = window.location.hostname || '';
+    const isStaticHost =
+      host.endsWith('.github.io') ||
+      host.endsWith('.pages.dev') ||
+      host.endsWith('.netlify.app') ||
+      host.endsWith('.vercel.app');
     const isPhoneOffline =
       Boolean(window.HomeLedgerNative) ||
       window.location.protocol === 'file:' ||
-      window.location.hostname === 'appassets.androidplatform.net' ||
+      host === 'appassets.androidplatform.net' ||
+      isStaticHost ||
       window.__HOMELEDGER_OFFLINE__ === true;
 
     if (isPhoneOffline) {

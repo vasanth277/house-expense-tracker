@@ -1,15 +1,18 @@
-const CACHE_NAME = 'homeledger-shell-v3';
+const CACHE_NAME = 'homeledger-shell-v4';
 const SHELL_ASSETS = [
-  '/',
-  '/index.html',
-  '/styles.css',
-  '/app.js',
-  '/qr.js',
-  '/i18n.js',
-  '/icon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/manifest.webmanifest'
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './qr.js',
+  './i18n.js',
+  './phone-engine.js',
+  './vendor/calculator.js',
+  './vendor/aiEngine.js',
+  './icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './manifest.webmanifest'
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,7 +33,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') {
+  if (url.pathname.includes('/api/') || event.request.method !== 'GET') {
     return;
   }
   event.respondWith(

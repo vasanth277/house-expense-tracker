@@ -47,4 +47,21 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
   });
   assert.equal(res.status, 201);
   assert.ok((await res.json()).backups.length >= 2);
+
+  // Download full JSON backup
+  res = await engine.handleRequest('/api/backup', {
+    headers: { 'x-session-token': pinRes.sessionToken }
+  });
+  assert.equal(res.status, 200);
+  const fullBackup = await res.json();
+  assert.equal(fullBackup.app, 'HomeLedger');
+  assert.ok(Array.isArray(fullBackup.expenses));
+
+  // Download CSV export
+  res = await engine.handleRequest('/api/export.csv', {
+    headers: { 'x-session-token': pinRes.sessionToken }
+  });
+  assert.equal(res.status, 200);
+  const csv = await res.text();
+  assert.ok(csv.includes('Milk'));
 });

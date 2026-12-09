@@ -12,8 +12,9 @@ HomeLedger runs **100% standalone on your Android phone** with its own on-device
 ## Option 2: Wi-Fi / LAN Mode (Share with Family Phones)
 Double-click `Start Shared WiFi Server.bat` on your Windows laptop and open the printed `http://<laptop-ip>:3456` address from any phone on the same Wi-Fi.
 
-## Option 3: Cloud HTTPS PWA (Android & iPhone)
-Deploy to Render using `render.yaml`, open your HTTPS URL on Android Chrome or iPhone Safari, and tap **Install app** / **Add to Home Screen**.
+## Option 3: Free HTTPS Phone PWA (GitHub Pages or Render)
+- **GitHub Pages (Free HTTPS)**: Enable **Settings -> Pages -> Source: GitHub Actions** once on `https://github.com/vasanth277/house-expense-tracker/settings/pages` and your phone app goes live at `https://vasanth277.github.io/house-expense-tracker/` (auto-switches to offline on-device mode).
+- **Render Cloud Server (`render.yaml`)**: Use the **Deploy to Render** button in `README.md` (Singapore region + `/var/data` persistent disk) for shared server sync across devices, then tap **Install app** / **Add to Home Screen**.
 
 ## Moving Data Between Laptop and Phone
 - Use **💾 Backup** -> **⬇ Download Latest (.json)** on one device, transfer the `.json` file, and use **💾 Backup** -> **⬆ Restore from File (.json)** on the other device.

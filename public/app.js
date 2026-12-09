@@ -87,6 +87,35 @@
       .replace(/'/g, '&#39;');
   }
 
+  function triggerBrowserDownload(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleOfflineDownloadLink(e, href, defaultFilename, mimeType) {
+    if (!window.__HOMELEDGER_PHONE_ACTIVE__) return;
+    e.preventDefault();
+    try {
+      const token = getSessionToken();
+      const res = await fetch(href, {
+        headers: token ? { 'x-session-token': token } : {}
+      });
+      if (!res.ok) throw new Error('Download failed');
+      const text = await res.text();
+      triggerBrowserDownload(defaultFilename, text, mimeType);
+      showToast(`Downloaded ${defaultFilename}`);
+    } catch (err) {
+      showToast(err.message || 'Download failed');
+    }
+  }
+
   function showToast(message) {
     const toast = document.getElementById('toast');
     toast.textContent = message;
@@ -1951,8 +1980,20 @@
   }
 
   async function bootstrapApp() {
+    // Intercept download links when running in offline phone / static host mode
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[href*="/api/export.csv"], a[href*="/api/backup"]');
+      if (!link || !window.__HOMELEDGER_PHONE_ACTIVE__) return;
+      const href = link.getAttribute('href');
+      const isCsv = href.includes('export.csv');
+      const filename = isCsv
+        ? `house-expenses-${state.period}-${state.referenceDate}.csv`
+        : `homeledger-backup-${state.referenceDate}.json`;
+      handleOfflineDownloadLink(e, href, filename, isCsv ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8');
+    });
+
     if ('serviceWorker' in navigator && !window.HomeLedgerNative && window.location.protocol !== 'file:') {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     bindEvents();
     try {
