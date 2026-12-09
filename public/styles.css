@@ -1772,6 +1772,37 @@ body {
   color: var(--text-muted);
 }
 
+.cat-hub-summary.summary-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.summary-col-salary strong {
+  color: #0369a1;
+}
+
+.summary-col-savings {
+  background: #ecfdf5;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid #a7f3d0;
+}
+
+.summary-col-savings strong {
+  color: #047857;
+}
+
+@media (max-width: 1200px) {
+  .cat-hub-summary.summary-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .cat-hub-summary.summary-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .subbox-grid.subbox-4 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

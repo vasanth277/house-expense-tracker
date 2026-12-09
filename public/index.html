@@ -157,25 +157,27 @@
       <!-- SEPARATE COLOURFUL BOXES STACKED DOWN -->
       <section class="boxes-section" id="categoryBoxesSection" aria-label="Separate Category Expense Boxes">
 
-        <!-- Box 1: Overall Summary, Salary & Account Totals -->
-        <article class="cat-hub cat-hub-overview">
+        <!-- Box 1: Overall Summary, Salary & Savings Totals -->
+        <article class="cat-hub cat-hub-overview" id="boxOverviewSalary">
           <div class="cat-hub-head">
             <div>
-              <span class="cat-hub-badge">OVERALL &amp; SALARY SUMMARY</span>
-              <h3>💼 Total Spending &amp; Monthly Salary Overview</h3>
-              <p>Complete Today, Weekly, Monthly &amp; Overall spending alongside your Salary &amp; Net Balance</p>
+              <span class="cat-hub-badge">OVERALL, SALARY &amp; SAVINGS</span>
+              <h3>💼 Total Spending, Monthly Salary &amp; Savings</h3>
+              <p>Today, Weekly, Monthly &amp; Overall spending alongside your Salary and Savings</p>
             </div>
             <div class="cat-hub-actions">
               <button type="button" class="btn btn-hub-light btn-xs" id="boxAddSalaryBtn">+ Add Salary</button>
+              <button type="button" class="btn btn-hub-light btn-xs" data-box-add="savings">+ Add Savings</button>
               <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="daily" data-upi-label="Quick Payment" data-upi-vpa="">📱 Pay UPI</button>
             </div>
           </div>
-          <div class="cat-hub-summary summary-5">
+          <div class="cat-hub-summary summary-6">
             <div><span>Today Spent</span><strong id="ovDailyTotal">₹0</strong><small id="dailyBudgetFoot">Budget: —</small></div>
             <div><span>This Week</span><strong id="ovWeeklyTotal">₹0</strong><small id="weeklyBudgetFoot">Budget: —</small></div>
             <div><span>This Month</span><strong id="ovMonthlyTotal">₹0</strong><small id="monthlyBudgetFoot">Budget: —</small></div>
             <div><span>Overall Total</span><strong id="ovAllTotal">₹0</strong><small>All paid expenses</small></div>
-            <div><span>Monthly Salary &amp; Net</span><strong id="salaryTotalValue">₹0</strong><small id="salaryMeta">Net left: ₹0</small></div>
+            <div class="summary-col-salary"><span>Monthly Salary</span><strong id="salaryTotalValue">₹0</strong><small id="salaryMeta">All-time: ₹0</small></div>
+            <div class="summary-col-savings"><span>Savings (Net + SIP)</span><strong id="savingsTotalValue">₹0</strong><small id="savingsMeta">0% saved · SIP ₹0</small></div>
           </div>
         </article>
 

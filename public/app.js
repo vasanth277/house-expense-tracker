@@ -123,6 +123,12 @@
 
   function setActivePeriodTab(period) {
     state.period = period;
+    const isIncomeFilter = state.incomeCategories.some((c) => c.id === state.categoryFilter);
+    if (period === 'income' && state.categoryFilter !== 'all' && !isIncomeFilter) {
+      state.categoryFilter = 'all';
+    } else if (period !== 'income' && period !== 'all' && isIncomeFilter) {
+      state.categoryFilter = 'all';
+    }
     document.querySelectorAll('.tab[data-period]').forEach((t) => {
       const isActive = t.dataset.period === period;
       t.classList.toggle('active', isActive);
@@ -186,13 +192,19 @@
     } else if (navKey === 'income') {
       setActivePeriodTab('income');
       state.categoryFilter = 'all';
-      banner.classList.add('hidden');
-      loadDashboard();
+      bannerText.textContent = 'Salary & Income Workspace — Showing all Monthly Salary, Freelance, Bonus & Refund entries';
+      banner.classList.remove('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('ledgerSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } else if (navKey === 'future') {
       setActivePeriodTab('future');
       state.categoryFilter = 'all';
-      banner.classList.add('hidden');
-      loadDashboard();
+      bannerText.textContent = 'Future Planned Workspace — Upcoming bills, insurance renewals & trips';
+      banner.classList.remove('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('ledgerSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } else if (navKey === 'reports') {
       setActivePeriodTab('monthly');
       state.categoryFilter = 'all';
@@ -313,12 +325,19 @@
       el.textContent = state.settings.currency || '₹';
     });
 
-    // Salary & Net Savings (inside Box 1)
+    // Monthly Salary & Savings columns (inside Box 1)
     const inc = s.monthly.incomeTotal || 0;
+    const allInc = s.income?.total || inc;
     const net = s.monthly.netBalance || 0;
+    const sip = s.monthly.savingsTotal || 0;
     const savRate = s.monthly.savingsRatePercent || 0;
     document.getElementById('salaryTotalValue').textContent = formatMoney(inc);
-    document.getElementById('salaryMeta').textContent = `Net left: ${formatMoney(net)} (${savRate}% saved)`;
+    document.getElementById('salaryMeta').textContent = `All-time: ${formatMoney(allInc)}`;
+
+    const savingsEl = document.getElementById('savingsTotalValue');
+    savingsEl.textContent = formatMoney(net);
+    savingsEl.style.color = net < 0 ? '#e11d48' : '#047857';
+    document.getElementById('savingsMeta').textContent = `${savRate}% saved · SIP ${formatMoney(sip)}`;
 
     // Budget hints inside Box 1
     const fmtBudgetHint = (stats, label) => {
@@ -1223,6 +1242,9 @@
       });
       document.getElementById('quickTitleInput').value = '';
       document.getElementById('quickAmountInput').value = '';
+      if (isIncomeCat) {
+        setActivePeriodTab('income');
+      }
       showToast(`Logged ${title}`);
       await loadDashboard();
     });
@@ -1620,7 +1642,12 @@
             method: 'POST',
             body: JSON.stringify(payload)
           });
-          showToast('Entry added');
+          if (payload.type === 'income') {
+            setActivePeriodTab('income');
+          } else if (payload.status === 'planned') {
+            setActivePeriodTab('future');
+          }
+          showToast(payload.type === 'income' ? 'Salary / Income added' : 'Entry added');
         }
 
         closeExpenseModal();
