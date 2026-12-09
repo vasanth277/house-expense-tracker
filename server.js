@@ -1,0 +1,258 @@
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { URL } = require('url');
+const {
+  CATEGORIES,
+  INCOME_CATEGORIES,
+  todayDateString,
+  filterExpenses,
+  summarizeExpenses,
+  expensesToCsv
+} = require('./lib/calculator');
+const { ExpenseStore } = require('./lib/storage');
+const {
+  parseNaturalExpense,
+  generateSmartInsights,
+  assistWithExpenses
+} = require('./lib/aiEngine');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon'
+};
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(body);
+}
+
+function readRequestBody(req, maxBytes = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('Request body too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw.trim()) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON request body.'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function createAppServer(options = {}) {
+  const dataFile = options.dataFile || path.join(__dirname, 'data', 'expenses.json');
+  const publicDir = options.publicDir || path.join(__dirname, 'public');
+  const store = new ExpenseStore(dataFile);
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      const pathname = reqUrl.pathname;
+      const method = req.method.toUpperCase();
+
+      if (pathname === '/api/health' && method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          today: todayDateString(),
+          aiProvider: process.env.GEMINI_API_KEY ? 'gemini-api+local' : 'local-smart-ai'
+        });
+      }
+
+      if (pathname === '/api/dashboard' && method === 'GET') {
+        const refDate = reqUrl.searchParams.get('date') || todayDateString();
+        const period = reqUrl.searchParams.get('period') || 'all';
+        const category = reqUrl.searchParams.get('category') || 'all';
+        const search = reqUrl.searchParams.get('search') || '';
+
+        const { expenses, settings } = store.getAll();
+        const summary = summarizeExpenses(expenses, refDate, settings.budgets);
+        const filtered = filterExpenses(expenses, { period, date: refDate, category, search });
+        const insights = generateSmartInsights(expenses, summary, settings.currency);
+
+        return sendJson(res, 200, {
+          categories: CATEGORIES,
+          incomeCategories: INCOME_CATEGORIES,
+          settings,
+          summary,
+          insights,
+          expenses: filtered
+        });
+      }
+
+      if (pathname === '/api/expenses' && method === 'GET') {
+        const refDate = reqUrl.searchParams.get('date') || todayDateString();
+        const period = reqUrl.searchParams.get('period') || 'all';
+        const category = reqUrl.searchParams.get('category') || 'all';
+        const search = reqUrl.searchParams.get('search') || '';
+        const filtered = filterExpenses(store.getExpenses(), { period, date: refDate, category, search });
+        return sendJson(res, 200, { expenses: filtered });
+      }
+
+      if (pathname === '/api/expenses' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const created = store.addExpense(body);
+        return sendJson(res, 201, { expense: created });
+      }
+
+      const markPaidMatch = pathname.match(/^\/api\/expenses\/([^/]+)\/mark-paid$/);
+      if (markPaidMatch && method === 'POST') {
+        const id = decodeURIComponent(markPaidMatch[1]);
+        const body = await readRequestBody(req);
+        const updated = store.markExpensePaid(id, body.date || todayDateString());
+        if (!updated) {
+          return sendJson(res, 404, { error: 'Expense not found.' });
+        }
+        return sendJson(res, 200, { expense: updated });
+      }
+
+      const expenseIdMatch = pathname.match(/^\/api\/expenses\/([^/]+)$/);
+      if (expenseIdMatch) {
+        const id = decodeURIComponent(expenseIdMatch[1]);
+        if (method === 'PUT') {
+          const body = await readRequestBody(req);
+          const updated = store.updateExpense(id, body);
+          if (!updated) {
+            return sendJson(res, 404, { error: 'Expense not found.' });
+          }
+          return sendJson(res, 200, { expense: updated });
+        }
+        if (method === 'DELETE') {
+          const removed = store.deleteExpense(id);
+          if (!removed) {
+            return sendJson(res, 404, { error: 'Expense not found.' });
+          }
+          return sendJson(res, 200, { deleted: true, id });
+        }
+      }
+
+      if (pathname === '/api/ai/parse' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const refDate = body.date || todayDateString();
+        const drafts = parseNaturalExpense(body.text || '', refDate);
+        return sendJson(res, 200, { drafts });
+      }
+
+      if (pathname === '/api/ai/quick-add' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const refDate = body.date || todayDateString();
+        const drafts = parseNaturalExpense(body.text || '', refDate);
+        if (drafts.length === 0) {
+          return sendJson(res, 400, { error: 'Could not detect an expense and amount. Try e.g. "current bill 1500" or "tea 20 and auto 40".' });
+        }
+        const created = drafts.map((draft) => store.addExpense(draft));
+        return sendJson(res, 201, { created, count: created.length });
+      }
+
+      if (pathname === '/api/ai/assist' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const refDate = body.date || todayDateString();
+        const { expenses, settings } = store.getAll();
+        const summary = summarizeExpenses(expenses, refDate, settings.budgets);
+        const result = await assistWithExpenses(body.question || '', expenses, summary, settings);
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/settings' && method === 'GET') {
+        return sendJson(res, 200, { settings: store.getSettings() });
+      }
+
+      if (pathname === '/api/settings' && method === 'PUT') {
+        const body = await readRequestBody(req);
+        const updated = store.updateSettings(body);
+        return sendJson(res, 200, { settings: updated });
+      }
+
+      if (pathname === '/api/export.csv' && method === 'GET') {
+        const refDate = reqUrl.searchParams.get('date') || todayDateString();
+        const period = reqUrl.searchParams.get('period') || 'all';
+        const category = reqUrl.searchParams.get('category') || 'all';
+        const search = reqUrl.searchParams.get('search') || '';
+        const filtered = filterExpenses(store.getExpenses(), { period, date: refDate, category, search });
+        const csv = expensesToCsv(filtered);
+
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="house-expenses-${period}-${refDate}.csv"`,
+          'Cache-Control': 'no-store'
+        });
+        res.end(csv);
+        return;
+      }
+
+      if (pathname === '/api/seed' && method === 'POST') {
+        const data = store.seedSampleData();
+        return sendJson(res, 200, { ok: true, count: data.expenses.length });
+      }
+
+      if (pathname === '/api/clear' && method === 'POST') {
+        store.clearExpenses();
+        return sendJson(res, 200, { ok: true, count: 0 });
+      }
+
+      // Static file serving
+      if (method === 'GET') {
+        const safeRelPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+        const resolved = path.resolve(publicDir, safeRelPath);
+        if (!resolved.startsWith(path.resolve(publicDir))) {
+          res.writeHead(403);
+          res.end('Forbidden');
+          return;
+        }
+        if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+          const ext = path.extname(resolved).toLowerCase();
+          res.writeHead(200, {
+            'Content-Type': MIME_TYPES[ext] || 'application/octet-stream'
+          });
+          fs.createReadStream(resolved).pipe(res);
+          return;
+        }
+      }
+
+      return sendJson(res, 404, { error: 'Not found.' });
+    } catch (err) {
+      const status = err.message && /Invalid|required|Unsupported|must be|too large|Could not detect/i.test(err.message) ? 400 : 500;
+      return sendJson(res, status, { error: err.message || 'Internal server error.' });
+    }
+  });
+
+  return server;
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3456;
+  const host = process.env.HOST || '127.0.0.1';
+  const server = createAppServer();
+  server.listen(port, host, () => {
+    console.log(`House Expense & Grocery Calculator running at http://${host}:${port}`);
+  });
+}
+
+module.exports = { createAppServer };

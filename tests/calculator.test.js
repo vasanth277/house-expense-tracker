@@ -1,0 +1,172 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  getWeekRange,
+  getMonthRange,
+  calculateGroceryItemsTotal,
+  validateExpenseInput,
+  filterExpenses,
+  summarizeExpenses,
+  expensesToCsv
+} = require('../lib/calculator');
+
+test('getWeekRange returns Monday-to-Sunday range for mid-week and Sunday dates', () => {
+  // 2026-12-09 is Wednesday
+  const wedWeek = getWeekRange('2026-12-09');
+  assert.equal(wedWeek.start, '2026-12-07');
+  assert.equal(wedWeek.end, '2026-12-13');
+  assert.equal(wedWeek.days.length, 7);
+  assert.equal(wedWeek.days[0].label, 'Mon');
+  assert.equal(wedWeek.days[6].label, 'Sun');
+
+  // 2026-12-13 is Sunday -> belongs to same Monday-Sunday week
+  const sunWeek = getWeekRange('2026-12-13');
+  assert.equal(sunWeek.start, '2026-12-07');
+  assert.equal(sunWeek.end, '2026-12-13');
+});
+
+test('getMonthRange returns month boundaries and week buckets', () => {
+  const feb = getMonthRange('2026-02-15');
+  assert.equal(feb.start, '2026-02-01');
+  assert.equal(feb.end, '2026-02-28');
+  assert.equal(feb.daysInMonth, 28);
+  assert.equal(feb.weeks.length, 4);
+
+  const dec = getMonthRange('2026-12-09');
+  assert.equal(dec.start, '2026-12-01');
+  assert.equal(dec.end, '2026-12-31');
+  assert.equal(dec.daysInMonth, 31);
+  assert.equal(dec.weeks.length, 5);
+});
+
+test('calculateGroceryItemsTotal computes line totals and grand total accurately', () => {
+  const result = calculateGroceryItemsTotal([
+    { name: 'Rice', qty: 2.5, unit: 'kg', unitPrice: 110 },
+    { name: 'Milk', qty: 3, unit: 'L', unitPrice: 64.5 }
+  ]);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.items[0].lineTotal, 275);
+  assert.equal(result.items[1].lineTotal, 193.5);
+  assert.equal(result.total, 468.5);
+});
+
+test('validateExpenseInput derives amount from grocery items when amount is omitted', () => {
+  const validated = validateExpenseInput({
+    title: 'Weekly Veggies',
+    category: 'groceries',
+    date: '2026-12-09',
+    items: [
+      { name: 'Tomatoes', qty: 2, unit: 'kg', unitPrice: 40 },
+      { name: 'Onions', qty: 1.5, unit: 'kg', unitPrice: 50 }
+    ]
+  });
+  assert.equal(validated.amount, 155);
+  assert.equal(validated.items.length, 2);
+});
+
+test('summarizeExpenses aggregates daily, weekly, monthly, and grocery totals', () => {
+  const sample = [
+    { id: '1', title: 'Groceries', category: 'groceries', date: '2026-12-09', amount: 500 },
+    { id: '2', title: 'Milk', category: 'daily', date: '2026-12-09', amount: 100 },
+    { id: '3', title: 'Power Bill', category: 'utilities', date: '2026-12-08', amount: 1200 },
+    { id: '4', title: 'Rent', category: 'housing', date: '2026-12-01', amount: 10000 },
+    { id: '5', title: 'Old Month', category: 'groceries', date: '2026-11-25', amount: 800 }
+  ];
+
+  const summary = summarizeExpenses(sample, '2026-12-09', {
+    daily: 1000,
+    weekly: 5000,
+    monthly: 20000,
+    grocery: 6000
+  });
+
+  assert.equal(summary.daily.total, 600);
+  assert.equal(summary.daily.groceryTotal, 500);
+  assert.equal(summary.daily.remaining, 400);
+
+  // Week of 2026-12-09 is Dec 7..Dec 13 -> includes id 1, 2, 3
+  assert.equal(summary.weekly.total, 1800);
+  assert.equal(summary.weekly.groceryTotal, 500);
+  assert.equal(summary.weekly.count, 3);
+
+  // Month Dec 2026 -> includes id 1, 2, 3, 4
+  assert.equal(summary.monthly.total, 11800);
+  assert.equal(summary.monthly.groceryTotal, 500);
+  assert.equal(summary.monthly.nonGroceryTotal, 11300);
+  assert.equal(summary.monthly.remaining, 8200);
+
+  assert.equal(summary.allTime.total, 12600);
+  assert.equal(summary.allTime.count, 5);
+});
+
+test('filterExpenses supports period, category, and item-name search', () => {
+  const sample = [
+    {
+      id: '1',
+      title: 'Market Run',
+      category: 'groceries',
+      date: '2026-12-09',
+      amount: 300,
+      items: [{ name: 'Basmati Rice', qty: 2, unit: 'kg', unitPrice: 150, lineTotal: 300 }]
+    },
+    { id: '2', title: 'Cab', category: 'daily', date: '2026-12-09', amount: 150 },
+    { id: '3', title: 'Rent', category: 'housing', date: '2026-12-01', amount: 9000 }
+  ];
+
+  const dailyGroceries = filterExpenses(sample, {
+    period: 'daily',
+    date: '2026-12-09',
+    category: 'groceries'
+  });
+  assert.equal(dailyGroceries.length, 1);
+  assert.equal(dailyGroceries[0].id, '1');
+
+  const itemSearch = filterExpenses(sample, {
+    period: 'monthly',
+    date: '2026-12-09',
+    search: 'basmati'
+  });
+  assert.equal(itemSearch.length, 1);
+  assert.equal(itemSearch[0].id, '1');
+});
+
+test('expensesToCsv neutralizes formula prefixes and formats rows', () => {
+  const csv = expensesToCsv([
+    {
+      id: '1',
+      type: 'expense',
+      date: '2026-12-09',
+      title: '=SUM(A1:A2)',
+      category: 'groceries',
+      amount: 120.5,
+      paymentMethod: 'Cash',
+      frequency: 'one-time',
+      items: []
+    }
+  ]);
+  assert.match(csv, /^ID,Type,Date,Title,/);
+  assert.match(csv, /'=SUM\(A1:A2\)/);
+});
+
+test('summarizeExpenses and filterExpenses separate salary income and insurance from expenses', () => {
+  const entries = [
+    { id: 'sal1', type: 'income', category: 'salary', title: 'Salary', date: '2026-12-01', amount: 50000, status: 'paid' },
+    { id: 'ins1', type: 'expense', category: 'insurance', title: 'Health Insurance', date: '2026-12-05', amount: 2000, status: 'paid' },
+    { id: 'groc1', type: 'expense', category: 'groceries', title: 'Groceries', date: '2026-12-09', amount: 1000, status: 'paid' }
+  ];
+
+  const summary = summarizeExpenses(entries, '2026-12-09', { monthly: 20000 });
+  assert.equal(summary.monthly.incomeTotal, 50000);
+  assert.equal(summary.monthly.total, 3000);
+  assert.equal(summary.monthly.netBalance, 47000);
+  assert.equal(summary.monthly.insuranceTotal, 2000);
+
+  const incomeOnly = filterExpenses(entries, { period: 'income', date: '2026-12-09' });
+  assert.equal(incomeOnly.length, 1);
+  assert.equal(incomeOnly[0].id, 'sal1');
+
+  const monthlyExpensesOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09' });
+  assert.equal(monthlyExpensesOnly.length, 2);
+});

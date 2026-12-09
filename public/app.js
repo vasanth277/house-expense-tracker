@@ -1,0 +1,1133 @@
+(function () {
+  'use strict';
+
+  const state = {
+    referenceDate: formatLocalDate(new Date()),
+    period: 'weekly',
+    categoryFilter: 'all',
+    search: '',
+    sort: 'date-desc',
+    categories: [],
+    incomeCategories: [],
+    settings: {
+      currency: '₹',
+      budgets: { daily: 1200, weekly: 7500, monthly: 32000, grocery: 12000 }
+    },
+    summary: null,
+    insights: [],
+    expenses: [],
+    expandedRows: new Set(),
+    pendingAiDrafts: []
+  };
+
+  function formatLocalDate(dt) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function shiftDate(dateStr, deltaDays) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function shiftMonth(dateStr, deltaMonths) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const targetMonth = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
+    const maxDay = new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() + 1, 0)).getUTCDate();
+    const safeDay = Math.min(d, maxDay);
+    return new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth(), safeDay)).toISOString().slice(0, 10);
+  }
+
+  function formatDisplayDate(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
+
+  function formatMonthName(year, month) {
+    const dt = new Date(Date.UTC(year, month - 1, 1));
+    return dt.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+
+  function formatMoney(amount) {
+    const cur = state.settings.currency || '₹';
+    const num = Number(amount) || 0;
+    const sign = num < 0 ? '-' : '';
+    return `${sign}${cur}${Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(message) {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.remove('hidden');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 2800);
+  }
+
+  async function apiRequest(url, options = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  async function loadDashboard() {
+    const params = new URLSearchParams({
+      date: state.referenceDate,
+      period: state.period,
+      category: state.categoryFilter,
+      search: state.search
+    });
+
+    const data = await apiRequest(`/api/dashboard?${params.toString()}`);
+    state.categories = data.categories || [];
+    state.incomeCategories = data.incomeCategories || [];
+    state.settings = data.settings;
+    state.summary = data.summary;
+    state.insights = data.insights || [];
+    state.expenses = sortExpenses(data.expenses);
+
+    populateCategorySelects();
+    renderAll();
+  }
+
+  function sortExpenses(list) {
+    const copy = [...list];
+    if (state.sort === 'amount-desc') {
+      copy.sort((a, b) => b.amount - a.amount);
+    } else if (state.sort === 'amount-asc') {
+      copy.sort((a, b) => a.amount - b.amount);
+    } else if (state.period === 'future') {
+      copy.sort((a, b) => a.date.localeCompare(b.date));
+    } else {
+      copy.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+    }
+    return copy;
+  }
+
+  function populateModalCategorySelect(txType, selectedCat) {
+    const formEl = document.getElementById('categoryInput');
+    const pool = txType === 'income' ? state.incomeCategories : state.categories;
+    formEl.innerHTML = pool.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+    if (selectedCat && pool.some((c) => c.id === selectedCat)) {
+      formEl.value = selectedCat;
+    } else if (pool.length > 0) {
+      formEl.value = pool[0].id;
+    }
+    document.getElementById('groceryBoxWrap').classList.toggle('hidden', txType === 'income');
+  }
+
+  function populateCategorySelects() {
+    const filterEl = document.getElementById('categoryFilter');
+    const quickEl = document.getElementById('quickCategorySelect');
+
+    const prevFilter = state.categoryFilter;
+    const allCats = [...state.categories, ...state.incomeCategories];
+    filterEl.innerHTML = '<option value="all">All Categories</option>' +
+      allCats.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+    filterEl.value = prevFilter;
+
+    const prevQuickVal = quickEl.value || 'petty';
+    quickEl.innerHTML = allCats.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+    quickEl.value = prevQuickVal;
+  }
+
+  function updateProgress(fillEl, footEl, stats, budgetLabelPrefix) {
+    const budget = stats.budget || 0;
+    const pct = budget > 0 ? Math.min(stats.percentUsed, 100) : 0;
+    fillEl.style.width = `${pct}%`;
+    fillEl.classList.remove('is-warn', 'is-over');
+    footEl.classList.remove('is-over');
+
+    if (budget <= 0) {
+      footEl.textContent = `${budgetLabelPrefix}: Not set`;
+      return;
+    }
+
+    if (stats.percentUsed > 100) {
+      fillEl.classList.add('is-over');
+      footEl.classList.add('is-over');
+      footEl.textContent = `Over by ${formatMoney(Math.abs(stats.remaining))} (${stats.percentUsed}%)`;
+    } else {
+      if (stats.percentUsed >= 80) {
+        fillEl.classList.add('is-warn');
+      }
+      footEl.textContent = `${formatMoney(stats.remaining)} left of ${formatMoney(budget)} (${stats.percentUsed}%)`;
+    }
+  }
+
+  function renderKpis() {
+    const s = state.summary;
+    if (!s) return;
+
+    document.querySelectorAll('.currency-symbol').forEach((el) => {
+      el.textContent = state.settings.currency || '₹';
+    });
+
+    // Salary & Net Savings
+    const inc = s.monthly.incomeTotal || 0;
+    const net = s.monthly.netBalance || 0;
+    const savRate = s.monthly.savingsRatePercent || 0;
+    document.getElementById('savingsRateLabel').textContent = `${savRate}% saved`;
+    document.getElementById('salaryTotalValue').textContent = formatMoney(inc);
+    document.getElementById('salaryMeta').textContent = `Net balance left: ${formatMoney(net)}`;
+    const spentPctOfIncome = inc > 0 ? Math.min(Math.round((s.monthly.total / inc) * 100), 100) : 0;
+    const salFill = document.getElementById('salaryProgressFill');
+    salFill.style.width = `${spentPctOfIncome}%`;
+    salFill.classList.toggle('is-over', net < 0);
+    document.getElementById('salaryFoot').textContent =
+      `Insurance: ${formatMoney(s.monthly.insuranceTotal || 0)} · SIP/Savings: ${formatMoney(s.monthly.savingsTotal || 0)}`;
+
+    // Daily
+    document.getElementById('dailyDateLabel').textContent = formatDisplayDate(s.daily.date);
+    document.getElementById('dailyTotalValue').textContent = formatMoney(s.daily.total);
+    document.getElementById('dailyMeta').textContent =
+      `${s.daily.count} entries · Small ${formatMoney(s.daily.pettyTotal || 0)}`;
+    updateProgress(
+      document.getElementById('dailyProgressFill'),
+      document.getElementById('dailyBudgetFoot'),
+      s.daily,
+      'Daily budget'
+    );
+
+    // Weekly
+    document.getElementById('weeklyRangeLabel').textContent =
+      `${formatDisplayDate(s.weekly.start)} – ${formatDisplayDate(s.weekly.end)}`;
+    document.getElementById('weeklyTotalValue').textContent = formatMoney(s.weekly.total);
+    document.getElementById('weeklyMeta').textContent =
+      `Avg ${formatMoney(s.weekly.dailyAverage)}/day · Small ${formatMoney(s.weekly.pettyTotal || 0)}`;
+    updateProgress(
+      document.getElementById('weeklyProgressFill'),
+      document.getElementById('weeklyBudgetFoot'),
+      s.weekly,
+      'Weekly budget'
+    );
+
+    // Monthly
+    document.getElementById('monthlyLabel').textContent = formatMonthName(s.monthly.year, s.monthly.month);
+    document.getElementById('monthlyTotalValue').textContent = formatMoney(s.monthly.total);
+    document.getElementById('monthlyMeta').textContent =
+      `Proj ${formatMoney(s.monthly.projectedTotal)} · Bills ${formatMoney(s.monthly.utilitiesTotal || 0)}`;
+    updateProgress(
+      document.getElementById('monthlyProgressFill'),
+      document.getElementById('monthlyBudgetFoot'),
+      s.monthly,
+      'Monthly budget'
+    );
+
+    // Grocery Monthly
+    document.getElementById('groceryShareLabel').textContent = `${s.monthly.grocerySharePercent}% of month`;
+    document.getElementById('groceryTotalValue').textContent = formatMoney(s.monthly.groceryTotal);
+    document.getElementById('groceryMeta').textContent =
+      `Travel ${formatMoney(s.monthly.travelTotal || 0)} · Other ${formatMoney(s.monthly.nonGroceryTotal)}`;
+    updateProgress(
+      document.getElementById('groceryProgressFill'),
+      document.getElementById('groceryBudgetFoot'),
+      s.monthly.groceryBudget,
+      'Grocery budget'
+    );
+
+    // Future Planned
+    const future = s.future || { total: 0, count: 0, next7DaysTotal: 0, next30DaysTotal: 0 };
+    document.getElementById('futureCountLabel').textContent = `${future.count} planned`;
+    document.getElementById('futureTotalValue').textContent = formatMoney(future.total);
+    document.getElementById('futureMeta').textContent = `Next 7 days: ${formatMoney(future.next7DaysTotal)}`;
+    const futureRatio = s.monthly.budget > 0 ? Math.min(Math.round((future.total / s.monthly.budget) * 100), 100) : (future.total > 0 ? 100 : 0);
+    document.getElementById('futureProgressFill').style.width = `${futureRatio}%`;
+    document.getElementById('futureFoot').textContent = `Next 30 days: ${formatMoney(future.next30DaysTotal)}`;
+  }
+
+  function renderPeriodStrip() {
+    const s = state.summary;
+    if (!s) return;
+    const strip = document.getElementById('periodSummaryStrip');
+    const exportLink = document.getElementById('exportCsvLink');
+    const params = new URLSearchParams({
+      date: state.referenceDate,
+      period: state.period,
+      category: state.categoryFilter,
+      search: state.search
+    });
+    exportLink.href = `/api/export.csv?${params.toString()}`;
+
+    if (state.period === 'daily') {
+      strip.textContent = `Daily view for ${formatDisplayDate(s.daily.date)} · Total ${formatMoney(s.daily.total)}`;
+    } else if (state.period === 'weekly') {
+      strip.textContent = `Weekly view (${formatDisplayDate(s.weekly.start)} – ${formatDisplayDate(s.weekly.end)}) · Total ${formatMoney(s.weekly.total)}`;
+    } else if (state.period === 'monthly') {
+      strip.textContent = `Monthly view for ${formatMonthName(s.monthly.year, s.monthly.month)} · Total ${formatMoney(s.monthly.total)}`;
+    } else if (state.period === 'income') {
+      strip.textContent = `Salary & Income · Monthly ${formatMoney(s.monthly.incomeTotal)} · All-time ${formatMoney(s.income.total)}`;
+    } else if (state.period === 'future') {
+      strip.textContent = `Future & planned expenses · ${s.future.count} upcoming · Total ${formatMoney(s.future.total)}`;
+    } else {
+      strip.textContent = `All entries · Income ${formatMoney(s.allTime.incomeTotal)} · Expenses ${formatMoney(s.allTime.total)}`;
+    }
+  }
+
+  function renderChart() {
+    const s = state.summary;
+    if (!s) return;
+
+    const container = document.getElementById('spendingChartContainer');
+    const titleEl = document.getElementById('chartTitle');
+    const subtitleEl = document.getElementById('chartSubtitle');
+
+    let series = [];
+    if (state.period === 'monthly' || state.period === 'all' || state.period === 'future' || state.period === 'income') {
+      titleEl.textContent = `Weekly Breakdown — ${formatMonthName(s.monthly.year, s.monthly.month)}`;
+      subtitleEl.textContent = 'Week-by-week house total vs. groceries';
+      series = s.monthly.byWeek.map((w) => ({
+        label: w.shortLabel,
+        tooltip: `${w.label}: ${formatMoney(w.total)} (Groceries ${formatMoney(w.groceryTotal)})`,
+        total: w.total,
+        grocery: w.groceryTotal,
+        highlight: state.referenceDate >= w.start && state.referenceDate <= w.end
+      }));
+    } else {
+      titleEl.textContent = state.period === 'daily'
+        ? `7-Day Context (Selected: ${formatDisplayDate(state.referenceDate)})`
+        : 'Weekly Spending Trend (Mon – Sun)';
+      subtitleEl.textContent = 'Daily total house spend vs. grocery spend';
+      series = s.weekly.byDay.map((d) => ({
+        label: d.label,
+        tooltip: `${formatDisplayDate(d.date)}: ${formatMoney(d.total)} (Groceries ${formatMoney(d.groceryTotal)})`,
+        total: d.total,
+        grocery: d.groceryTotal,
+        highlight: d.date === state.referenceDate
+      }));
+    }
+
+    const maxVal = Math.max(...series.map((d) => d.total), 10);
+    const width = 560;
+    const height = 220;
+    const padLeft = 54;
+    const padRight = 14;
+    const padTop = 18;
+    const padBottom = 34;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+    const slotW = plotW / series.length;
+    const barW = Math.min(24, slotW * 0.34);
+
+    let svg = `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Spending bar chart">`;
+
+    for (let i = 0; i <= 3; i += 1) {
+      const ratio = i / 3;
+      const y = padTop + plotH - ratio * plotH;
+      const val = Math.round(maxVal * ratio);
+      svg += `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" />`;
+      svg += `<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${escapeHtml(state.settings.currency + val.toLocaleString())}</text>`;
+    }
+
+    series.forEach((item, idx) => {
+      const cx = padLeft + slotW * idx + slotW / 2;
+      const totalH = (item.total / maxVal) * plotH;
+      const grocH = (item.grocery / maxVal) * plotH;
+      const yTotal = padTop + plotH - totalH;
+      const yGroc = padTop + plotH - grocH;
+
+      if (item.highlight) {
+        svg += `<rect x="${cx - slotW * 0.42}" y="${padTop}" width="${slotW * 0.84}" height="${plotH}" rx="8" fill="#f1f5f9" />`;
+      }
+
+      svg += `<rect x="${cx - barW - 2}" y="${yTotal}" width="${barW}" height="${Math.max(totalH, 2)}" rx="4" fill="#334155">
+        <title>${escapeHtml(item.tooltip)}</title>
+      </rect>`;
+
+      svg += `<rect x="${cx + 2}" y="${yGroc}" width="${barW}" height="${Math.max(grocH, 2)}" rx="4" fill="#10b981">
+        <title>${escapeHtml(item.tooltip)}</title>
+      </rect>`;
+
+      svg += `<text x="${cx}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="${item.highlight ? '700' : '500'}" fill="${item.highlight ? '#059669' : '#475569'}">${escapeHtml(item.label)}</text>`;
+    });
+
+    svg += '</svg>';
+    container.innerHTML = svg;
+  }
+
+  function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    return {
+      x: cx + r * Math.cos(rad),
+      y: cy + r * Math.sin(rad)
+    };
+  }
+
+  function renderPieChart(activeCats, totalAmount) {
+    const pieContainer = document.getElementById('categoryPieContainer');
+    if (activeCats.length === 0 || totalAmount <= 0) {
+      pieContainer.innerHTML = `
+        <svg class="pie-svg" viewBox="0 0 200 200" role="img" aria-label="Empty category pie chart">
+          <circle cx="100" cy="100" r="78" fill="#f1f5f9" />
+          <circle cx="100" cy="100" r="46" fill="#ffffff" />
+          <text x="100" y="104" text-anchor="middle" font-size="12" fill="#64748b">No data</text>
+        </svg>
+      `;
+      return;
+    }
+
+    const cx = 100;
+    const cy = 100;
+    const r = 82;
+    let currentAngle = 0;
+    let slicesSvg = '';
+
+    if (activeCats.length === 1) {
+      const only = activeCats[0];
+      slicesSvg = `<circle class="pie-slice" cx="${cx}" cy="${cy}" r="${r}" fill="${only.color}">
+        <title>${escapeHtml(only.label)}: ${escapeHtml(formatMoney(only.total))} (100%)</title>
+      </circle>`;
+    } else {
+      for (const cat of activeCats) {
+        const sweep = (cat.total / totalAmount) * 360;
+        const startAngle = currentAngle;
+        const endAngle = currentAngle + sweep;
+        currentAngle = endAngle;
+
+        if (sweep < 0.2) continue;
+        const startPt = polarToCartesian(cx, cy, r, startAngle);
+        const endPt = polarToCartesian(cx, cy, r, endAngle);
+        const largeArc = sweep > 180 ? 1 : 0;
+
+        const d = [
+          `M ${cx} ${cy}`,
+          `L ${startPt.x.toFixed(2)} ${startPt.y.toFixed(2)}`,
+          `A ${r} ${r} 0 ${largeArc} 1 ${endPt.x.toFixed(2)} ${endPt.y.toFixed(2)}`,
+          'Z'
+        ].join(' ');
+
+        slicesSvg += `<path class="pie-slice" d="${d}" fill="${cat.color}" stroke="#ffffff" stroke-width="1.5">
+          <title>${escapeHtml(cat.label)}: ${escapeHtml(formatMoney(cat.total))} (${cat.percent}%)</title>
+        </path>`;
+      }
+    }
+
+    pieContainer.innerHTML = `
+      <svg class="pie-svg" viewBox="0 0 200 200" role="img" aria-label="Category pie chart">
+        ${slicesSvg}
+        <circle cx="100" cy="100" r="46" fill="#ffffff" />
+        <text x="100" y="94" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">TOTAL</text>
+        <text x="100" y="112" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">${escapeHtml(formatMoney(totalAmount))}</text>
+      </svg>
+    `;
+  }
+
+  function renderCategoryBreakdown() {
+    const s = state.summary;
+    if (!s) return;
+
+    let bucket;
+    if (state.period === 'daily') bucket = s.daily;
+    else if (state.period === 'weekly') bucket = s.weekly;
+    else if (state.period === 'monthly') bucket = s.monthly;
+    else if (state.period === 'income') bucket = { total: s.income.monthlyTotal, byCategory: s.income.byCategory };
+    else if (state.period === 'future') bucket = s.future;
+    else bucket = s.allTime;
+
+    const subtitleMap = {
+      daily: `Share for ${formatDisplayDate(s.daily.date)}`,
+      weekly: `Share for ${formatDisplayDate(s.weekly.start)} – ${formatDisplayDate(s.weekly.end)}`,
+      monthly: `Share for ${formatMonthName(s.monthly.year, s.monthly.month)}`,
+      income: `Monthly salary & income sources`,
+      future: 'Share across future planned expenses',
+      all: 'All-time paid category share'
+    };
+    document.getElementById('categorySubtitle').textContent = subtitleMap[state.period] || '';
+
+    const activeCats = (bucket.byCategory || []).filter((c) => c.total > 0);
+    renderPieChart(activeCats, bucket.total || 0);
+
+    const container = document.getElementById('categoryBreakdownList');
+    if (activeCats.length === 0) {
+      container.innerHTML = '<p class="panel-subtitle">No entries recorded in this period yet.</p>';
+      return;
+    }
+
+    container.innerHTML = activeCats.map((cat) => `
+      <div class="cat-row">
+        <div class="cat-row-top">
+          <span class="cat-name-wrap">
+            <i class="cat-dot" style="background:${cat.color}"></i>
+            ${escapeHtml(cat.label)}
+          </span>
+          <span class="cat-amount">
+            ${formatMoney(cat.total)} <span>(${cat.percent}%)</span>
+          </span>
+        </div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill" style="width:${cat.percent}%; background:${cat.color}"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderAiInsights() {
+    const container = document.getElementById('aiInsightsContainer');
+    if (!state.insights || state.insights.length === 0) {
+      container.innerHTML = '<p class="panel-subtitle">Add a few entries to unlock AI insights.</p>';
+      return;
+    }
+
+    container.innerHTML = state.insights.map((ins) => `
+      <div class="insight-card insight-${escapeHtml(ins.type || 'info')}">
+        <div class="insight-title">${escapeHtml(ins.title)}</div>
+        <div class="insight-detail">${escapeHtml(ins.detail)}</div>
+      </div>
+    `).join('');
+  }
+
+  function getCategoryInfo(categoryId) {
+    const allCats = [...state.categories, ...state.incomeCategories];
+    return allCats.find((c) => c.id === categoryId) || { id: categoryId, label: categoryId, color: '#64748b' };
+  }
+
+  function renderLedger() {
+    const tbody = document.getElementById('expenseTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const countLabel = document.getElementById('ledgerCountLabel');
+
+    const totalExp = state.expenses
+      .filter((e) => e.type !== 'income')
+      .reduce((acc, e) => acc + e.amount, 0);
+    const totalInc = state.expenses
+      .filter((e) => e.type === 'income')
+      .reduce((acc, e) => acc + e.amount, 0);
+
+    if (totalInc > 0 && totalExp > 0) {
+      countLabel.textContent = `${state.expenses.length} entries · Income +${formatMoney(totalInc)} · Expenses ${formatMoney(totalExp)}`;
+    } else if (totalInc > 0) {
+      countLabel.textContent = `${state.expenses.length} entries · Total Income +${formatMoney(totalInc)}`;
+    } else {
+      countLabel.textContent = `${state.expenses.length} ${state.expenses.length === 1 ? 'entry' : 'entries'} · Total ${formatMoney(totalExp)}`;
+    }
+
+    if (state.expenses.length === 0) {
+      tbody.innerHTML = '';
+      emptyState.classList.remove('hidden');
+      return;
+    }
+
+    emptyState.classList.add('hidden');
+    tbody.innerHTML = state.expenses.map((exp) => {
+      const cat = getCategoryInfo(exp.category);
+      const hasItems = Array.isArray(exp.items) && exp.items.length > 0;
+      const isExpanded = state.expandedRows.has(exp.id);
+      const isPlanned = exp.status === 'planned';
+      const isIncome = exp.type === 'income';
+
+      const itemsHtml = hasItems
+        ? `
+          <div>
+            <button type="button" class="items-toggle-btn" data-action="toggle-items" data-id="${escapeHtml(exp.id)}">
+              ${isExpanded ? 'Hide' : 'View'} ${exp.items.length} grocery ${exp.items.length === 1 ? 'item' : 'items'}
+            </button>
+            ${isExpanded ? `
+              <div class="items-breakdown">
+                ${exp.items.map((it) => `
+                  <div class="items-breakdown-row">
+                    <span>${escapeHtml(it.name)} (${it.qty} ${escapeHtml(it.unit)} &times; ${formatMoney(it.unitPrice)})</span>
+                    <strong>${formatMoney(it.lineTotal)}</strong>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `
+        : '';
+
+      const cycleHtml = exp.frequency && exp.frequency !== 'one-time'
+        ? `<span class="cycle-pill">${escapeHtml(exp.frequency)}</span>`
+        : '';
+
+      const statusHtml = isIncome
+        ? `<span class="income-pill">Income</span>`
+        : (isPlanned ? `<span class="status-planned-pill">Planned / Future</span>` : '');
+
+      return `
+        <tr>
+          <td>${escapeHtml(exp.date)}</td>
+          <td>
+            <div class="exp-title">${escapeHtml(exp.title)}</div>
+            ${exp.notes ? `<div class="exp-notes">${escapeHtml(exp.notes)}</div>` : ''}
+            ${itemsHtml}
+          </td>
+          <td>
+            <span class="cat-badge">
+              <i class="cat-dot" style="background:${cat.color}"></i>
+              ${escapeHtml(cat.label)}
+            </span>
+          </td>
+          <td>
+            <div>${escapeHtml(exp.paymentMethod || 'UPI / Bank')}</div>
+            <div>${cycleHtml}${statusHtml}</div>
+          </td>
+          <td class="text-right amount-cell ${isIncome ? 'income-amount' : ''}">
+            ${isIncome ? '+' : ''}${formatMoney(exp.amount)}
+          </td>
+          <td class="text-right">
+            <div class="row-actions">
+              ${isPlanned && !isIncome ? `<button type="button" class="btn btn-secondary btn-sm" data-action="mark-paid" data-id="${escapeHtml(exp.id)}">Mark Paid</button>` : ''}
+              <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-id="${escapeHtml(exp.id)}">Edit</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="duplicate" data-id="${escapeHtml(exp.id)}">Copy</button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(exp.id)}">Del</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderAll() {
+    renderKpis();
+    renderPeriodStrip();
+    renderChart();
+    renderCategoryBreakdown();
+    renderAiInsights();
+    renderLedger();
+  }
+
+  /* -------- Grocery Calculator Rows in Modal -------- */
+
+  function createGroceryRow(item = { name: '', qty: 1, unit: 'kg', unitPrice: '' }) {
+    const row = document.createElement('div');
+    row.className = 'grocery-row';
+    row.innerHTML = `
+      <input type="text" class="g-name" placeholder="Item (e.g., Tomatoes)" value="${escapeHtml(item.name || '')}" />
+      <input type="number" class="g-qty" step="0.01" min="0.01" value="${item.qty != null ? item.qty : 1}" />
+      <select class="g-unit">
+        ${['kg', 'g', 'L', 'ml', 'pcs', 'pack', 'dozen', 'tray', 'bunch']
+          .map((u) => `<option value="${u}" ${u === (item.unit || 'kg') ? 'selected' : ''}>${u}</option>`)
+          .join('')}
+      </select>
+      <input type="number" class="g-price" step="0.01" min="0" placeholder="0.00" value="${item.unitPrice !== '' && item.unitPrice != null ? item.unitPrice : ''}" />
+      <div class="grocery-line-total">${formatMoney(0)}</div>
+      <button type="button" class="btn btn-icon g-remove" title="Remove item">&times;</button>
+    `;
+
+    row.querySelectorAll('input, select').forEach((el) => {
+      el.addEventListener('input', recalcGroceryTotal);
+    });
+    row.querySelector('.g-remove').addEventListener('click', () => {
+      row.remove();
+      recalcGroceryTotal();
+    });
+
+    document.getElementById('groceryRowsContainer').appendChild(row);
+    recalcGroceryTotal();
+  }
+
+  function collectGroceryItems() {
+    if (document.getElementById('txTypeInput').value === 'income') {
+      return [];
+    }
+    if (!document.getElementById('itemizeToggle').checked) {
+      return [];
+    }
+    const rows = Array.from(document.querySelectorAll('#groceryRowsContainer .grocery-row'));
+    const items = [];
+    for (const row of rows) {
+      const name = row.querySelector('.g-name').value.trim();
+      const qty = Number(row.querySelector('.g-qty').value);
+      const unit = row.querySelector('.g-unit').value;
+      const unitPrice = Number(row.querySelector('.g-price').value);
+      if (!name && (!Number.isFinite(unitPrice) || unitPrice === 0)) {
+        continue;
+      }
+      items.push({ name, qty, unit, unitPrice });
+    }
+    return items;
+  }
+
+  function recalcGroceryTotal() {
+    const rows = Array.from(document.querySelectorAll('#groceryRowsContainer .grocery-row'));
+    let sum = 0;
+    for (const row of rows) {
+      const qty = Number(row.querySelector('.g-qty').value) || 0;
+      const price = Number(row.querySelector('.g-price').value) || 0;
+      const line = Math.round((qty * price + Number.EPSILON) * 100) / 100;
+      row.querySelector('.grocery-line-total').textContent = formatMoney(line);
+      sum = Math.round((sum + line + Number.EPSILON) * 100) / 100;
+    }
+
+    document.getElementById('groceryCalcTotalBadge').textContent = `Items Total: ${formatMoney(sum)}`;
+    if (document.getElementById('itemizeToggle').checked && sum > 0) {
+      document.getElementById('amountInput').value = sum.toFixed(2);
+    }
+  }
+
+  function openExpenseModal({ mode = 'create', expense = null, groceryPreset = false, futurePreset = false, salaryPreset = false } = {}) {
+    const modal = document.getElementById('expenseModal');
+    const errorEl = document.getElementById('expenseFormError');
+    errorEl.classList.add('hidden');
+    errorEl.textContent = '';
+
+    const txType = expense ? (expense.type || 'expense') : (salaryPreset ? 'income' : 'expense');
+
+    document.getElementById('expenseModalTitle').textContent =
+      mode === 'edit'
+        ? (txType === 'income' ? 'Edit Salary / Income' : 'Edit Expense')
+        : (salaryPreset
+          ? 'Add Salary / Income'
+          : (groceryPreset ? 'New Grocery Bill' : (futurePreset ? 'Plan Future Expense' : 'Add House Expense')));
+
+    const defaultDate = futurePreset ? shiftDate(state.referenceDate, 7) : state.referenceDate;
+    const defaultCategory = expense
+      ? expense.category
+      : (salaryPreset ? 'salary' : (groceryPreset ? 'groceries' : (futurePreset ? 'future' : 'daily')));
+
+    document.getElementById('txTypeInput').value = txType;
+    populateModalCategorySelect(txType, defaultCategory);
+
+    document.getElementById('expenseIdInput').value = mode === 'edit' && expense ? expense.id : '';
+    document.getElementById('titleInput').value = expense ? expense.title : (salaryPreset ? 'Monthly Salary' : (groceryPreset ? 'Grocery Run' : ''));
+    document.getElementById('dateInput').value = expense ? expense.date : defaultDate;
+    document.getElementById('amountInput').value = expense ? expense.amount : '';
+    document.getElementById('statusInput').value = expense ? (expense.status || 'paid') : (futurePreset ? 'planned' : 'paid');
+    document.getElementById('paymentInput').value = expense ? expense.paymentMethod : 'UPI / Bank';
+    document.getElementById('frequencyInput').value = expense ? expense.frequency : (salaryPreset ? 'monthly' : 'one-time');
+    document.getElementById('notesInput').value = expense ? (expense.notes || '') : '';
+
+    const rowsContainer = document.getElementById('groceryRowsContainer');
+    rowsContainer.innerHTML = '';
+
+    const hasItems = txType !== 'income' && expense && Array.isArray(expense.items) && expense.items.length > 0;
+    const shouldItemize = txType !== 'income' && Boolean(hasItems || groceryPreset);
+    document.getElementById('itemizeToggle').checked = shouldItemize;
+    document.getElementById('groceryItemsSection').classList.toggle('hidden', !shouldItemize);
+
+    if (hasItems) {
+      expense.items.forEach((it) => createGroceryRow(it));
+    } else if (shouldItemize) {
+      createGroceryRow({ name: '', qty: 1, unit: 'kg', unitPrice: '' });
+    }
+
+    recalcGroceryTotal();
+    modal.classList.remove('hidden');
+    document.getElementById('titleInput').focus();
+  }
+
+  function closeExpenseModal() {
+    document.getElementById('expenseModal').classList.add('hidden');
+  }
+
+  function openSettingsModal() {
+    document.getElementById('currencySelect').value = state.settings.currency || '₹';
+    document.getElementById('dailyBudgetInput').value = state.settings.budgets.daily || 0;
+    document.getElementById('weeklyBudgetInput').value = state.settings.budgets.weekly || 0;
+    document.getElementById('monthlyBudgetInput').value = state.settings.budgets.monthly || 0;
+    document.getElementById('groceryBudgetInput').value = state.settings.budgets.grocery || 0;
+    document.getElementById('settingsModal').classList.remove('hidden');
+  }
+
+  function closeSettingsModal() {
+    document.getElementById('settingsModal').classList.add('hidden');
+  }
+
+  async function runAiChat(question) {
+    const replyBox = document.getElementById('aiReplyBox');
+    replyBox.innerHTML = '<span class="panel-subtitle">Thinking...</span>';
+
+    try {
+      const data = await apiRequest('/api/ai/assist', {
+        method: 'POST',
+        body: JSON.stringify({ question, date: state.referenceDate })
+      });
+
+      state.pendingAiDrafts = Array.isArray(data.drafts) ? data.drafts : [];
+      replyBox.textContent = data.reply || 'No response generated.';
+
+      if (state.pendingAiDrafts.length > 0) {
+        const actionWrap = document.createElement('div');
+        actionWrap.className = 'ai-draft-actions';
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'btn btn-primary btn-sm';
+        saveBtn.textContent = `Save ${state.pendingAiDrafts.length} Parsed Entry(s)`;
+        saveBtn.addEventListener('click', async () => {
+          for (const draft of state.pendingAiDrafts) {
+            await apiRequest('/api/expenses', {
+              method: 'POST',
+              body: JSON.stringify(draft)
+            });
+          }
+          state.pendingAiDrafts = [];
+          showToast('AI parsed entry(s) saved');
+          replyBox.textContent = 'Saved to your ledger!';
+          await loadDashboard();
+        });
+        actionWrap.appendChild(saveBtn);
+        replyBox.appendChild(actionWrap);
+      }
+    } catch (err) {
+      replyBox.textContent = err.message || 'AI request failed.';
+    }
+  }
+
+  function bindEvents() {
+    const refInput = document.getElementById('referenceDateInput');
+    refInput.value = state.referenceDate;
+
+    refInput.addEventListener('change', () => {
+      if (refInput.value) {
+        state.referenceDate = refInput.value;
+        loadDashboard();
+      }
+    });
+
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      state.referenceDate = formatLocalDate(new Date());
+      refInput.value = state.referenceDate;
+      loadDashboard();
+    });
+
+    document.getElementById('prevPeriodBtn').addEventListener('click', () => {
+      if (state.period === 'monthly') {
+        state.referenceDate = shiftMonth(state.referenceDate, -1);
+      } else if (state.period === 'weekly') {
+        state.referenceDate = shiftDate(state.referenceDate, -7);
+      } else {
+        state.referenceDate = shiftDate(state.referenceDate, -1);
+      }
+      refInput.value = state.referenceDate;
+      loadDashboard();
+    });
+
+    document.getElementById('nextPeriodBtn').addEventListener('click', () => {
+      if (state.period === 'monthly') {
+        state.referenceDate = shiftMonth(state.referenceDate, 1);
+      } else if (state.period === 'weekly') {
+        state.referenceDate = shiftDate(state.referenceDate, 7);
+      } else {
+        state.referenceDate = shiftDate(state.referenceDate, 1);
+      }
+      refInput.value = state.referenceDate;
+      loadDashboard();
+    });
+
+    // Period Tabs
+    document.querySelectorAll('.tab[data-period]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab[data-period]').forEach((t) => {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
+        tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
+        state.period = tab.dataset.period;
+        loadDashboard();
+      });
+    });
+
+    // Quick Small Expense / Bill Form
+    document.getElementById('quickSmallForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('quickTitleInput').value.trim();
+      const amount = Number(document.getElementById('quickAmountInput').value);
+      const category = document.getElementById('quickCategorySelect').value;
+      if (!title || !Number.isFinite(amount) || amount <= 0) return;
+
+      const isIncomeCat = state.incomeCategories.some((c) => c.id === category);
+      await apiRequest('/api/expenses', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: isIncomeCat ? 'income' : 'expense',
+          title,
+          amount,
+          category,
+          date: state.referenceDate,
+          paymentMethod: category === 'petty' ? 'Cash' : 'UPI / Bank',
+          frequency: 'one-time',
+          status: category === 'future' ? 'planned' : 'paid'
+        })
+      });
+      document.getElementById('quickTitleInput').value = '';
+      document.getElementById('quickAmountInput').value = '';
+      showToast(`Logged ${title}`);
+      await loadDashboard();
+    });
+
+    // Quick preset buttons
+    document.querySelectorAll('.quick-presets .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (chip.dataset.quickSalary === 'true') {
+          openExpenseModal({ mode: 'create', salaryPreset: true });
+          return;
+        }
+        if (chip.dataset.quickFuture === 'true') {
+          openExpenseModal({ mode: 'create', futurePreset: true });
+          return;
+        }
+        document.getElementById('quickTitleInput').value = chip.dataset.quickTitle || '';
+        document.getElementById('quickCategorySelect').value = chip.dataset.quickCat || 'petty';
+        document.getElementById('quickAmountInput').value = chip.dataset.quickAmt || '';
+        document.getElementById('quickAmountInput').focus();
+      });
+    });
+
+    // AI Smart Entry Quick Add
+    document.getElementById('aiQuickForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inputEl = document.getElementById('aiNaturalInput');
+      const statusEl = document.getElementById('aiQuickStatus');
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      statusEl.textContent = 'Parsing with AI...';
+      try {
+        const res = await apiRequest('/api/ai/quick-add', {
+          method: 'POST',
+          body: JSON.stringify({ text, date: state.referenceDate })
+        });
+        inputEl.value = '';
+        const names = res.created.map((c) => `${c.title} (${formatMoney(c.amount)})`).join(', ');
+        statusEl.textContent = `Logged: ${names}`;
+        showToast(`AI added ${res.count} ${res.count > 1 ? 'entries' : 'entry'}`);
+        await loadDashboard();
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    // AI Advisor Chat
+    document.getElementById('aiChatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inputEl = document.getElementById('aiChatInput');
+      const q = inputEl.value.trim();
+      if (!q) return;
+      runAiChat(q);
+    });
+
+    document.querySelectorAll('.ai-prompt-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const prompt = chip.dataset.aiPrompt;
+        document.getElementById('aiChatInput').value = prompt;
+        runAiChat(prompt);
+      });
+    });
+
+    // Filters
+    let searchTimer = null;
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.search = e.target.value;
+        loadDashboard();
+      }, 180);
+    });
+
+    document.getElementById('categoryFilter').addEventListener('change', (e) => {
+      state.categoryFilter = e.target.value;
+      loadDashboard();
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      state.sort = e.target.value;
+      state.expenses = sortExpenses(state.expenses);
+      renderLedger();
+    });
+
+    // Modals open/close
+    document.getElementById('openSalaryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', salaryPreset: true }));
+    document.getElementById('openExpenseBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
+    document.getElementById('openGroceryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', groceryPreset: true }));
+    document.getElementById('emptyAddBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
+    document.getElementById('closeExpenseModalBtn').addEventListener('click', closeExpenseModal);
+    document.getElementById('cancelExpenseBtn').addEventListener('click', closeExpenseModal);
+
+    // Switch category list when changing Entry Type (Expense vs Salary/Income)
+    document.getElementById('txTypeInput').addEventListener('change', (e) => {
+      populateModalCategorySelect(e.target.value);
+    });
+
+    // Auto-switch status to planned if user selects 'future' category
+    document.getElementById('categoryInput').addEventListener('change', (e) => {
+      if (e.target.value === 'future') {
+        document.getElementById('statusInput').value = 'planned';
+      }
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('closeSettingsModalBtn').addEventListener('click', closeSettingsModal);
+    document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettingsModal);
+
+    // Grocery itemizer toggle & presets
+    document.getElementById('itemizeToggle').addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      document.getElementById('groceryItemsSection').classList.toggle('hidden', !checked);
+      if (checked && document.querySelectorAll('#groceryRowsContainer .grocery-row').length === 0) {
+        createGroceryRow({ name: '', qty: 1, unit: 'kg', unitPrice: '' });
+      }
+      recalcGroceryTotal();
+    });
+
+    document.getElementById('addGroceryRowBtn').addEventListener('click', () => {
+      createGroceryRow({ name: '', qty: 1, unit: 'kg', unitPrice: '' });
+    });
+
+    document.querySelectorAll('.chip[data-item]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const rows = Array.from(document.querySelectorAll('#groceryRowsContainer .grocery-row'));
+        const emptyRow = rows.find((row) =>
+          !row.querySelector('.g-name').value.trim() && !row.querySelector('.g-price').value.trim()
+        );
+        if (emptyRow) {
+          emptyRow.querySelector('.g-name').value = chip.dataset.item;
+          emptyRow.querySelector('.g-qty').value = 1;
+          emptyRow.querySelector('.g-unit').value = chip.dataset.unit;
+          emptyRow.querySelector('.g-price').value = Number(chip.dataset.price);
+          recalcGroceryTotal();
+        } else {
+          createGroceryRow({
+            name: chip.dataset.item,
+            qty: 1,
+            unit: chip.dataset.unit,
+            unitPrice: Number(chip.dataset.price)
+          });
+        }
+      });
+    });
+
+    // Save Transaction
+    document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('expenseFormError');
+      errorEl.classList.add('hidden');
+
+      try {
+        const id = document.getElementById('expenseIdInput').value;
+        const items = collectGroceryItems();
+        const payload = {
+          type: document.getElementById('txTypeInput').value,
+          title: document.getElementById('titleInput').value.trim(),
+          category: document.getElementById('categoryInput').value,
+          date: document.getElementById('dateInput').value,
+          amount: Number(document.getElementById('amountInput').value),
+          status: document.getElementById('statusInput').value,
+          paymentMethod: document.getElementById('paymentInput').value,
+          frequency: document.getElementById('frequencyInput').value,
+          notes: document.getElementById('notesInput').value.trim(),
+          items
+        };
+
+        if (id) {
+          await apiRequest(`/api/expenses/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+          });
+          showToast('Entry updated');
+        } else {
+          await apiRequest('/api/expenses', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          });
+          showToast('Entry added');
+        }
+
+        closeExpenseModal();
+        await loadDashboard();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.remove('hidden');
+      }
+    });
+
+    // Ledger row actions
+    document.getElementById('expenseTableBody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const expense = state.expenses.find((item) => item.id === id);
+      if (!expense) return;
+
+      if (action === 'toggle-items') {
+        if (state.expandedRows.has(id)) {
+          state.expandedRows.delete(id);
+        } else {
+          state.expandedRows.add(id);
+        }
+        renderLedger();
+      } else if (action === 'mark-paid') {
+        await apiRequest(`/api/expenses/${encodeURIComponent(id)}/mark-paid`, {
+          method: 'POST',
+          body: JSON.stringify({ date: state.referenceDate })
+        });
+        showToast('Marked as paid');
+        await loadDashboard();
+      } else if (action === 'edit') {
+        openExpenseModal({ mode: 'edit', expense });
+      } else if (action === 'duplicate') {
+        openExpenseModal({
+          mode: 'create',
+          expense: { ...expense, date: state.referenceDate }
+        });
+      } else if (action === 'delete') {
+        await apiRequest(`/api/expenses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        showToast('Entry deleted');
+        await loadDashboard();
+      }
+    });
+
+    // Save Settings
+    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await apiRequest('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          currency: document.getElementById('currencySelect').value,
+          budgets: {
+            daily: Number(document.getElementById('dailyBudgetInput').value) || 0,
+            weekly: Number(document.getElementById('weeklyBudgetInput').value) || 0,
+            monthly: Number(document.getElementById('monthlyBudgetInput').value) || 0,
+            grocery: Number(document.getElementById('groceryBudgetInput').value) || 0
+          }
+        })
+      });
+      closeSettingsModal();
+      showToast('Budgets updated');
+      await loadDashboard();
+    });
+
+    document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+      await apiRequest('/api/seed', { method: 'POST' });
+      closeSettingsModal();
+      showToast('Sample household data loaded');
+      await loadDashboard();
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', async () => {
+      await apiRequest('/api/clear', { method: 'POST' });
+      closeSettingsModal();
+      showToast('All entries cleared');
+      await loadDashboard();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    bindEvents();
+    loadDashboard().catch((err) => {
+      showToast(err.message || 'Failed to load dashboard');
+    });
+  });
+})();
