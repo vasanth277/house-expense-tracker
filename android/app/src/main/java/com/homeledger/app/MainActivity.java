@@ -1,0 +1,190 @@
+package com.homeledger.app;
+
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.IOException;
+import java.io.InputStream;
+
+public class MainActivity extends Activity {
+
+    private static final String VIRTUAL_HOST = "appassets.androidplatform.net";
+    private static final int KEYGUARD_REQUEST_CODE = 9001;
+    private WebView webView;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        webView = new WebView(this);
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setSupportZoom(false);
+
+        webView.addJavascriptInterface(new NativeBridge(), "HomeLedgerNative");
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (url != null && VIRTUAL_HOST.equalsIgnoreCase(url.getHost())) {
+                    String path = url.getPath();
+                    if (path == null || path.equals("/") || path.isEmpty()) {
+                        path = "/index.html";
+                    }
+                    String assetPath = "public" + path;
+                    try {
+                        InputStream is = getAssets().open(assetPath);
+                        return new WebResourceResponse(guessMimeType(path), "UTF-8", is);
+                    } catch (IOException ignored) {
+                        return null;
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return false;
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+                if ("upi".equals(scheme) || "tez".equals(scheme) || "phonepe".equals(scheme) || "paytmmp".equals(scheme)) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "No UPI app found to handle payment", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
+                if (!VIRTUAL_HOST.equalsIgnoreCase(uri.getHost())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (Exception ignored) { }
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        setContentView(webView);
+        webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html");
+    }
+
+    private String guessMimeType(String path) {
+        String lower = path.toLowerCase();
+        if (lower.endsWith(".html")) return "text/html";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".js")) return "application/javascript";
+        if (lower.endsWith(".json") || lower.endsWith(".webmanifest")) return "application/json";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        return "application/octet-stream";
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == KEYGUARD_REQUEST_CODE) {
+            notifyBiometricResult(resultCode == RESULT_OK, resultCode == RESULT_OK ? "" : "Authentication cancelled");
+        }
+    }
+
+    private void notifyBiometricResult(final boolean success, final String message) {
+        runOnUiThread(() -> {
+            if (webView != null) {
+                String safeMsg = message == null ? "" : message.replace("'", "\\'");
+                webView.evaluateJavascript("window.__homeledgerBioResolve && window.__homeledgerBioResolve(" + success + ", '" + safeMsg + "');", null);
+            }
+        });
+    }
+
+    public class NativeBridge {
+        @JavascriptInterface
+        public boolean isBiometricAvailable() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                BiometricManager bm = getSystemService(BiometricManager.class);
+                if (bm != null) {
+                    int res = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                    return res == BiometricManager.BIOMETRIC_SUCCESS;
+                }
+            }
+            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            return km != null && km.isDeviceSecure();
+        }
+
+        @JavascriptInterface
+        public void verifyBiometric(final String title, final String subtitle) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        BiometricPrompt.Builder builder = new BiometricPrompt.Builder(MainActivity.this)
+                            .setTitle(title != null ? title : "HomeLedger Security")
+                            .setSubtitle(subtitle != null ? subtitle : "Verify fingerprint or device lock");
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            builder.setDeviceCredentialAllowed(true);
+                        } else {
+                            builder.setNegativeButton("Use PIN", getMainExecutor(), (dialog, which) ->
+                                notifyBiometricResult(false, "Cancelled"));
+                        }
+                        BiometricPrompt prompt = builder.build();
+                        prompt.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                notifyBiometricResult(true, "");
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                notifyBiometricResult(false, errString != null ? errString.toString() : "Authentication error");
+                            }
+
+                            @Override
+                            public void onAuthenticationFailed() {
+                                // Let user retry
+                            }
+                        });
+                        return;
+                    } catch (Exception ignored) { }
+                }
+                KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                if (km != null && km.isDeviceSecure()) {
+                    Intent intent = km.createConfirmDeviceCredentialIntent(title, subtitle);
+                    if (intent != null) {
+                        startActivityForResult(intent, KEYGUARD_REQUEST_CODE);
+                        return;
+                    }
+                }
+                notifyBiometricResult(false, "No device biometric or screen lock configured");
+            });
+        }
+    }
+}

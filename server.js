@@ -379,6 +379,21 @@ function createAppServer(options = {}) {
         return sendJson(res, 200, { ok: true, count: restored.expenses.length });
       }
 
+      // Serve shared UMD engine files for browser / phone offline mode
+      if (method === 'GET' && (pathname === '/vendor/calculator.js' || pathname === '/vendor/aiEngine.js')) {
+        const fileName = path.basename(pathname);
+        const libPath = path.join(__dirname, 'lib', fileName);
+        if (fs.existsSync(libPath)) {
+          res.writeHead(200, {
+            ...SECURITY_HEADERS,
+            'Content-Type': 'application/javascript; charset=utf-8',
+            'Cache-Control': 'no-store'
+          });
+          fs.createReadStream(libPath).pipe(res);
+          return;
+        }
+      }
+
       // Static file serving
       if (method === 'GET') {
         const safeRelPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');

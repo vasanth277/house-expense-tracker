@@ -981,6 +981,11 @@
 
   async function detectBiometricSupport() {
     const badge = document.getElementById('biometricSupportBadge');
+    if (window.HomeLedgerNative && typeof window.HomeLedgerNative.isBiometricAvailable === 'function') {
+      const ok = window.HomeLedgerNative.isBiometricAvailable();
+      badge.textContent = ok ? 'Phone Biometric / Lock Ready' : 'PIN Lock Ready';
+      return ok;
+    }
     if (!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
       badge.textContent = 'PIN Lock Ready (No WebAuthn)';
       return false;
@@ -1580,33 +1585,43 @@
       }
     });
 
-    // Fingerprint / WebAuthn platform enrollment
+    // Fingerprint / WebAuthn platform enrollment (or native Android biometric)
     document.getElementById('enableFingerprintBtn').addEventListener('click', async () => {
       const feedback = document.getElementById('securityFeedback');
       try {
-        if (!window.PublicKeyCredential) {
-          throw new Error('WebAuthn fingerprint is not supported in this browser. Set a Security PIN instead.');
-        }
-        const challenge = crypto.getRandomValues(new Uint8Array(32));
-        const userId = crypto.getRandomValues(new Uint8Array(16));
-        const cred = await navigator.credentials.create({
-          publicKey: {
-            challenge,
-            rp: { name: 'HomeLedger', id: window.location.hostname },
-            user: {
-              id: userId,
-              name: 'homeledger-owner',
-              displayName: 'HomeLedger Owner'
-            },
-            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-            authenticatorSelection: {
-              authenticatorAttachment: 'platform',
-              userVerification: 'required'
-            },
-            timeout: 60000
+        let credentialId = null;
+        if (window.HomeLedgerNative && typeof window.HomeLedgerNative.verifyBiometric === 'function') {
+          window.__homeledgerBioResolve = null;
+          const ok = await new Promise((resolve, reject) => {
+            window.__homeledgerBioResolve = (success, msg) => (success ? resolve(true) : reject(new Error(msg || 'Biometric verification cancelled.')));
+            window.HomeLedgerNative.verifyBiometric('Enable Fingerprint Lock', 'Verify your phone fingerprint or screen lock');
+          });
+          if (ok) credentialId = 'android-native-biometric';
+        } else {
+          if (!window.PublicKeyCredential) {
+            throw new Error('WebAuthn fingerprint is not supported in this browser. Set a Security PIN instead.');
           }
-        });
-        const credentialId = base64UrlEncode(cred.rawId);
+          const challenge = crypto.getRandomValues(new Uint8Array(32));
+          const userId = crypto.getRandomValues(new Uint8Array(16));
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge,
+              rp: { name: 'HomeLedger', id: window.location.hostname },
+              user: {
+                id: userId,
+                name: 'homeledger-owner',
+                displayName: 'HomeLedger Owner'
+              },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                userVerification: 'required'
+              },
+              timeout: 60000
+            }
+          });
+          credentialId = base64UrlEncode(cred.rawId);
+        }
         const res = await apiRequest('/api/security/fingerprint', {
           method: 'POST',
           body: JSON.stringify({ credentialId })
@@ -1630,24 +1645,31 @@
       showToast('Security lock disabled');
     });
 
-    // Unlock via Fingerprint
+    // Unlock via Fingerprint (WebAuthn or native Android Biometric)
     document.getElementById('unlockFingerprintBtn').addEventListener('click', async () => {
       const errBox = document.getElementById('lockErrorBox');
       errBox.classList.add('hidden');
       try {
         const credId = state.settings.security?.webauthnCredentialId;
-        if (!credId) throw new Error('No registered fingerprint found.');
-        await navigator.credentials.get({
-          publicKey: {
-            challenge: crypto.getRandomValues(new Uint8Array(32)),
-            allowCredentials: [{ type: 'public-key', id: base64UrlDecode(credId) }],
-            userVerification: 'required',
-            timeout: 60000
-          }
-        });
+        if (window.HomeLedgerNative && typeof window.HomeLedgerNative.verifyBiometric === 'function') {
+          await new Promise((resolve, reject) => {
+            window.__homeledgerBioResolve = (success, msg) => (success ? resolve(true) : reject(new Error(msg || 'Biometric cancelled.')));
+            window.HomeLedgerNative.verifyBiometric('Unlock HomeLedger', 'Verify your fingerprint or screen lock');
+          });
+        } else {
+          if (!credId) throw new Error('No registered fingerprint found.');
+          await navigator.credentials.get({
+            publicKey: {
+              challenge: crypto.getRandomValues(new Uint8Array(32)),
+              allowCredentials: [{ type: 'public-key', id: base64UrlDecode(credId) }],
+              userVerification: 'required',
+              timeout: 60000
+            }
+          });
+        }
         const verifyRes = await apiRequest('/api/security/verify-fingerprint', {
           method: 'POST',
-          body: JSON.stringify({ credentialId: credId })
+          body: JSON.stringify({ credentialId: credId || 'android-native-biometric' })
         });
         setSessionToken(verifyRes.sessionToken);
         syncSecurityUi();
@@ -1929,7 +1951,7 @@
   }
 
   async function bootstrapApp() {
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.HomeLedgerNative && window.location.protocol !== 'file:') {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
     bindEvents();
