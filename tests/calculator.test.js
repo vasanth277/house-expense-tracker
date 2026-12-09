@@ -11,6 +11,7 @@ const {
   summarizeExpenses,
   buildSpendPlan,
   buildCategoryBoxesSummary,
+  buildInsuranceDueAlerts,
   expensesToCsv
 } = require('../lib/calculator');
 
@@ -215,7 +216,8 @@ test('buildCategoryBoxesSummary separates Household, Travel, Insurance types, an
     { id: '4', type: 'expense', category: 'travel', title: 'Metro', date: '2026-12-09', amount: 120, status: 'paid' },
     { id: '5', type: 'expense', category: 'insurance_health', title: 'Health', date: '2026-12-02', amount: 1100, status: 'paid' },
     { id: '6', type: 'expense', category: 'insurance_vehicle', title: 'Bike Ins', date: '2026-12-03', amount: 900, status: 'paid' },
-    { id: '7', type: 'expense', category: 'shopping', title: 'Shoes', date: '2026-12-09', amount: 1800, status: 'paid' }
+    { id: '7', type: 'expense', category: 'shopping', title: 'Shoes', date: '2026-12-09', amount: 1800, status: 'paid' },
+    { id: '8', type: 'expense', category: 'online_shopping', title: 'Amazon Order', date: '2026-12-09', amount: 1200, status: 'paid' }
   ];
   const boxes = buildCategoryBoxesSummary(entries, '2026-12-09');
   assert.equal(boxes.household.groceries.monthly, 400);
@@ -227,11 +229,44 @@ test('buildCategoryBoxesSummary separates Household, Travel, Insurance types, an
   assert.equal(boxes.insurance.types.health.monthly, 1100);
   assert.equal(boxes.insurance.types.vehicle.monthly, 900);
   assert.equal(boxes.insurance.monthly, 2000);
-  assert.equal(boxes.shopping.daily, 1800);
-  assert.equal(boxes.overall.total, 17820);
+  assert.equal(boxes.shopping.online.daily, 1200);
+  assert.equal(boxes.shopping.store.daily, 1800);
+  assert.equal(boxes.shopping.daily, 3000);
+  assert.equal(boxes.overall.total, 19020);
 
   const hhOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09', category: 'group:household' });
   assert.equal(hhOnly.length, 3);
   const insOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09', category: 'group:insurance' });
   assert.equal(insOnly.length, 2);
+  const shopAll = filterExpenses(entries, { period: 'monthly', date: '2026-12-09', category: 'group:shopping' });
+  assert.equal(shopAll.length, 2);
+});
+
+test('buildInsuranceDueAlerts builds overdue, due today, and recurring due reminder messages', () => {
+  const entries = [
+    { id: 'p1', type: 'expense', category: 'insurance_vehicle', title: 'Bike Policy', date: '2026-12-07', amount: 2500, status: 'planned', frequency: 'yearly' },
+    { id: 'p2', type: 'expense', category: 'insurance_health', title: 'Health Floater', date: '2026-11-11', amount: 1500, status: 'paid', frequency: 'monthly' },
+    { id: 'p3', type: 'expense', category: 'insurance_life', title: 'Term Plan', date: '2026-12-09', amount: 800, status: 'planned', frequency: 'monthly' }
+  ];
+  const alerts = buildInsuranceDueAlerts(
+    entries,
+    {
+      currency: '₹',
+      insuranceAlerts: {
+        enabled: true,
+        leadDays: 5,
+        recipientPhone: '9876543210',
+        template: 'PAY {policy} ({currency}{amount}) {status_text} on {due_date}'
+      }
+    },
+    '2026-12-09'
+  );
+  assert.equal(alerts.dueAlerts.length, 3);
+  assert.equal(alerts.overdueCount, 1);
+  assert.equal(alerts.dueTodayCount, 1);
+  assert.equal(alerts.dueSoonCount, 1);
+  assert.equal(alerts.dueTotal, 4800);
+  assert.match(alerts.dueAlerts[0].message, /Bike Policy \(₹2,500\.00\) 2 day\(s\) OVERDUE/);
+  assert.equal(alerts.dueAlerts[1].title, 'Term Plan');
+  assert.equal(alerts.dueAlerts[2].dueDate, '2026-12-11');
 });

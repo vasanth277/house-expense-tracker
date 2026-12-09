@@ -259,6 +259,43 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     });
     assert.equal(res.status, 200);
     assert.equal((await res.json()).settings.security.lockEnabled, false);
+
+    // Insurance due message settings persist and format alert messages
+    res = await fetch(`${ctx.baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        insuranceAlerts: {
+          enabled: true,
+          leadDays: 10,
+          recipientPhone: '9876543210',
+          template: 'Custom Due: {policy} {currency}{amount} ({due_date})'
+        }
+      })
+    });
+    assert.equal(res.status, 200);
+    const savedAlertSettings = await res.json();
+    assert.equal(savedAlertSettings.settings.insuranceAlerts.leadDays, 10);
+    assert.equal(savedAlertSettings.settings.insuranceAlerts.recipientPhone, '9876543210');
+
+    res = await fetch(`${ctx.baseUrl}/api/expenses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Star Health Renewal',
+        category: 'insurance_health',
+        date: '2026-12-12',
+        amount: 4500,
+        status: 'planned'
+      })
+    });
+    assert.equal(res.status, 201);
+
+    res = await fetch(`${ctx.baseUrl}/api/dashboard?date=2026-12-09&period=monthly`);
+    assert.equal(res.status, 200);
+    const alertDash = await res.json();
+    assert.ok(alertDash.insuranceAlerts.dueAlerts.some((a) => /Custom Due: Star Health Renewal/.test(a.message)));
+    assert.ok(alertDash.categoryBoxes.shopping.online);
   } finally {
     await ctx.cleanup();
   }

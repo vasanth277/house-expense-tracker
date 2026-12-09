@@ -70,4 +70,23 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
   assert.equal(res.status, 200);
   const csv = await res.text();
   assert.ok(csv.includes('Milk'));
+
+  // Update insurance due alert template & check offline dashboard returns alerts + online shopping totals
+  res = await engine.handleRequest('/api/settings', {
+    method: 'PUT',
+    headers: { 'x-session-token': pinRes.sessionToken },
+    body: JSON.stringify({
+      insuranceAlerts: { enabled: true, leadDays: 10, recipientPhone: '9876500000', template: 'DUE MSG: {policy} {amount}' }
+    })
+  });
+  assert.equal(res.status, 200);
+
+  res = await engine.handleRequest('/api/dashboard?period=monthly', {
+    headers: { 'x-session-token': pinRes.sessionToken }
+  });
+  assert.equal(res.status, 200);
+  const phoneDash = await res.json();
+  assert.ok(phoneDash.insuranceAlerts.dueAlerts.length >= 1);
+  assert.match(phoneDash.insuranceAlerts.dueAlerts[0].message, /DUE MSG:/);
+  assert.ok(phoneDash.categoryBoxes.shopping.online.monthly >= 1299);
 });

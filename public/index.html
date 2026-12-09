@@ -305,6 +305,7 @@
               <p>Health, Life/Term, Vehicle &amp; Home policies kept separate</p>
             </div>
             <div class="cat-hub-actions">
+              <button type="button" class="btn btn-hub-light btn-xs" id="openInsuranceReminderBtn">🔔 Set Due Messages</button>
               <button type="button" class="btn btn-hub-light btn-xs" data-box-add="insurance_health">+ Add Policy</button>
               <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="insurance_health" data-upi-label="Insurance Premium" data-upi-vpa="insurance@upi">📱 Pay UPI</button>
             </div>
@@ -371,19 +372,32 @@
               </div>
             </div>
           </div>
+
+          <!-- Insurance Due Alerts & Reminder Messages -->
+          <div class="ins-due-wrap" id="insuranceDueAlertSection">
+            <div class="ins-due-head">
+              <div>
+                <strong id="insDueSummaryTitle">🔔 Insurance Due Alerts &amp; Reminder Messages</strong>
+                <span class="ins-due-sub" id="insDueSummarySub">Checking upcoming insurance renewals...</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs" id="insDueConfigBtn">Configure Message</button>
+            </div>
+            <div class="ins-due-list" id="insuranceDueList"></div>
+          </div>
         </article>
 
-        <!-- Box 5: Shopping Expenses (Separate) -->
+        <!-- Box 5: Shopping & Online Orders (Separate) -->
         <article class="cat-hub cat-hub-shopping" id="boxShopping">
           <div class="cat-hub-head">
             <div>
-              <span class="cat-hub-badge">SHOPPING BOX</span>
-              <h3>🛍️ Shopping Expenses</h3>
-              <p>Apparel, Electronics, Appliances &amp; Online orders kept separate</p>
+              <span class="cat-hub-badge">SHOPPING &amp; ONLINE BOX</span>
+              <h3>🛍️ Shopping &amp; Online Orders</h3>
+              <p>Online orders (Amazon, Flipkart, Apps) &amp; Store shopping calculated separately</p>
             </div>
             <div class="cat-hub-actions">
-              <button type="button" class="btn btn-hub-light btn-xs" data-box-add="shopping">+ Add Shopping</button>
-              <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="shopping" data-upi-label="Shopping Payment" data-upi-vpa="shopping@upi">📱 Pay UPI</button>
+              <button type="button" class="btn btn-hub-light btn-xs" data-box-add="online_shopping">+ Online Order</button>
+              <button type="button" class="btn btn-hub-light btn-xs" data-box-add="shopping">+ Store Shopping</button>
+              <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="online_shopping" data-upi-label="Online Shopping Payment" data-upi-vpa="onlineshop@upi">📱 Pay UPI</button>
             </div>
           </div>
           <div class="cat-hub-summary">
@@ -392,9 +406,43 @@
             <div><span>This Month</span><strong id="shMonthly">₹0</strong></div>
             <div><span>Overall Total</span><strong id="shTotal">₹0</strong></div>
           </div>
+          <div class="subbox-grid">
+            <div class="subbox subbox-fuchsia">
+              <div class="subbox-top">
+                <strong>🛒 Online Shopping</strong>
+                <div class="subbox-btns">
+                  <button type="button" class="mini-btn" data-box-add="online_shopping">+ Add</button>
+                  <button type="button" class="mini-btn mini-upi" data-box-upi="online_shopping" data-upi-label="Online Shopping" data-upi-vpa="onlineshop@upi">Pay UPI</button>
+                </div>
+              </div>
+              <div class="subbox-nums">
+                <span>Week: <strong id="shOnlineWeek">₹0</strong></span>
+                <span>Month: <strong id="shOnlineMonth">₹0</strong></span>
+                <span>Total: <strong id="shOnlineTotal">₹0</strong></span>
+              </div>
+            </div>
+
+            <div class="subbox subbox-indigo">
+              <div class="subbox-top">
+                <strong>🏬 Store / Retail</strong>
+                <div class="subbox-btns">
+                  <button type="button" class="mini-btn" data-box-add="shopping">+ Add</button>
+                  <button type="button" class="mini-btn mini-upi" data-box-upi="shopping" data-upi-label="Store Shopping" data-upi-vpa="shopping@upi">Pay UPI</button>
+                </div>
+              </div>
+              <div class="subbox-nums">
+                <span>Week: <strong id="shStoreWeek">₹0</strong></span>
+                <span>Month: <strong id="shStoreMonth">₹0</strong></span>
+                <span>Total: <strong id="shStoreTotal">₹0</strong></span>
+              </div>
+            </div>
+          </div>
           <div class="hub-footer-bar">
             <span id="shCountNote">0 shopping entries recorded</span>
-            <button type="button" class="btn btn-ghost btn-xs" data-filter-cat="shopping">View Shopping in Ledger</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-xs" data-filter-cat="online_shopping">View Online Orders</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-filter-cat="group:shopping">View All Shopping</button>
+            </div>
           </div>
         </article>
 
@@ -1124,6 +1172,82 @@
           <button type="button" class="btn btn-primary" id="closeInstallDoneBtn">Got it</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Set Insurance Due Messages Modal -->
+  <div class="modal-backdrop hidden" id="insuranceReminderModal" role="dialog" aria-modal="true" aria-labelledby="insuranceReminderTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="insuranceReminderTitle">🔔 Insurance Due Messages &amp; Alerts</h3>
+          <p class="panel-subtitle">Set custom due reminder messages, phone notifications, SMS, or WhatsApp alerts</p>
+        </div>
+        <button type="button" class="btn btn-icon" id="closeInsReminderModalBtn" aria-label="Close modal">&times;</button>
+      </div>
+
+      <form id="insuranceReminderForm" class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="toggle-label">
+              <input type="checkbox" id="insAlertEnabled" />
+              <span><strong>Enable Insurance Due Alerts</strong></span>
+            </label>
+          </div>
+
+          <div class="form-field">
+            <label class="toggle-label">
+              <input type="checkbox" id="insAlertPhoneNotify" />
+              <span><strong>Send Phone Notification When Due / Overdue</strong></span>
+            </label>
+          </div>
+
+          <div class="form-field">
+            <label for="insAlertLeadDays">Remind Before Due Date</label>
+            <select id="insAlertLeadDays">
+              <option value="1">1 day before due</option>
+              <option value="3">3 days before due</option>
+              <option value="5">5 days before due</option>
+              <option value="7">7 days before due (Recommended)</option>
+              <option value="15">15 days before due</option>
+              <option value="30">30 days before due</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="insAlertPhone">Phone / WhatsApp Number (for SMS &amp; WhatsApp)</label>
+            <input type="tel" id="insAlertPhone" placeholder="e.g., 9876543210" />
+          </div>
+
+          <div class="form-field span-2">
+            <label for="insAlertTemplate">Custom Insurance Due Message Template</label>
+            <div class="quick-chips" style="margin-bottom:8px;">
+              <span class="chip-label">Message presets:</span>
+              <button type="button" class="chip ins-preset-btn" data-preset="polite">Polite Reminder</button>
+              <button type="button" class="chip ins-preset-btn" data-preset="urgent">Urgent Due Alert</button>
+              <button type="button" class="chip ins-preset-btn" data-preset="family">Family WhatsApp</button>
+            </div>
+            <textarea id="insAlertTemplate" rows="3" class="ins-template-input" placeholder="Reminder: Your {type} ({policy}) premium of {currency}{amount} is {status_text} (Due: {due_date})."></textarea>
+            <p class="panel-subtitle" style="margin-top:6px;">Placeholders: <code>{policy}</code> <code>{type}</code> <code>{currency}</code> <code>{amount}</code> <code>{due_date}</code> <code>{status_text}</code></p>
+          </div>
+        </div>
+
+        <div class="ins-preview-card">
+          <div class="ins-preview-head">
+            <strong>Live Message Preview</strong>
+            <div class="ins-preview-btns">
+              <button type="button" class="btn btn-secondary btn-xs" id="insTestNotifyBtn">🔔 Test Phone Alert</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="insSchedulePolicyBtn">+ Add Due Policy</button>
+            </div>
+          </div>
+          <div id="insAlertPreviewText" class="ins-preview-body"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelInsReminderBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveInsReminderBtn">Save Due Message Settings</button>
+        </div>
+      </form>
     </div>
   </div>
 

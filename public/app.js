@@ -19,6 +19,8 @@
     summary: null,
     spendPlan: null,
     categoryBoxes: null,
+    insuranceAlerts: null,
+    notifiedInsuranceIds: new Set(),
     insights: [],
     expenses: [],
     expandedRows: new Set(),
@@ -273,12 +275,14 @@
     state.summary = data.summary;
     state.spendPlan = data.spendPlan || null;
     state.categoryBoxes = data.categoryBoxes || null;
+    state.insuranceAlerts = data.insuranceAlerts || null;
     state.insights = data.insights || [];
     state.expenses = sortExpenses(data.expenses);
 
     syncSecurityUi();
     populateCategorySelects();
     renderAll();
+    maybeFireAutoInsuranceNotification();
   }
 
   function sortExpenses(list) {
@@ -318,6 +322,7 @@
       '<option value="all">All Categories</option>' +
       '<option value="group:household">All Household (Groceries, Electricity, Rent, Daily)</option>' +
       '<option value="group:insurance">All Insurances (Health, Life, Vehicle, Home)</option>' +
+      '<option value="group:shopping">All Shopping (Online Orders + Store)</option>' +
       allCats.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
     filterEl.value = prevFilter;
 
@@ -846,12 +851,173 @@
     document.getElementById('insHomeMonth').textContent = formatMoney(cb.insurance.types.home.monthly);
     document.getElementById('insHomeTotal').textContent = formatMoney(cb.insurance.types.home.total);
 
-    // Shopping Hub
+    // Shopping & Online Orders Hub
     document.getElementById('shDaily').textContent = formatMoney(cb.shopping.daily);
     document.getElementById('shWeekly').textContent = formatMoney(cb.shopping.weekly);
     document.getElementById('shMonthly').textContent = formatMoney(cb.shopping.monthly);
     document.getElementById('shTotal').textContent = formatMoney(cb.shopping.total);
-    document.getElementById('shCountNote').textContent = `${cb.shopping.count} shopping ${cb.shopping.count === 1 ? 'entry' : 'entries'} recorded`;
+    document.getElementById('shOnlineWeek').textContent = formatMoney(cb.shopping.online?.weekly || 0);
+    document.getElementById('shOnlineMonth').textContent = formatMoney(cb.shopping.online?.monthly || 0);
+    document.getElementById('shOnlineTotal').textContent = formatMoney(cb.shopping.online?.total || 0);
+    document.getElementById('shStoreWeek').textContent = formatMoney(cb.shopping.store?.weekly || 0);
+    document.getElementById('shStoreMonth').textContent = formatMoney(cb.shopping.store?.monthly || 0);
+    document.getElementById('shStoreTotal').textContent = formatMoney(cb.shopping.store?.total || 0);
+    const onlineCount = cb.shopping.online?.count || 0;
+    const storeCount = cb.shopping.store?.count || 0;
+    document.getElementById('shCountNote').textContent = `${onlineCount} online + ${storeCount} store (${cb.shopping.count} total)`;
+
+    renderInsuranceDueAlerts();
+  }
+
+  function cleanDigits(phone) {
+    return String(phone || '').replace(/[^\d+]/g, '');
+  }
+
+  function buildInsSmsHref(phone, message) {
+    const clean = cleanDigits(phone);
+    return `sms:${clean}?body=${encodeURIComponent(message)}`;
+  }
+
+  function buildInsWhatsappHref(phone, message) {
+    let digits = cleanDigits(phone).replace(/^\+/, '');
+    if (/^[6-9]\d{9}$/.test(digits)) {
+      digits = `91${digits}`;
+    }
+    return digits
+      ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+  }
+
+  async function sendPhoneDueNotification(title, message) {
+    let delivered = false;
+    if (window.HomeLedgerNative && typeof window.HomeLedgerNative.showNotification === 'function') {
+      try {
+        window.HomeLedgerNative.showNotification(title, message);
+        delivered = true;
+      } catch { /* ignore */ }
+    } else if (typeof Notification !== 'undefined') {
+      try {
+        if (Notification.permission === 'default') {
+          await Notification.requestPermission();
+        }
+        if (Notification.permission === 'granted') {
+          new Notification(title, { body: message, icon: 'icons/icon-192.png' });
+          delivered = true;
+        }
+      } catch { /* ignore */ }
+    }
+    showToast(delivered ? `Alert sent: ${title}` : `${title} — ${message.slice(0, 70)}...`);
+  }
+
+  function maybeFireAutoInsuranceNotification() {
+    const alerts = state.insuranceAlerts;
+    if (!alerts || !alerts.config?.enabled || !alerts.config?.phoneNotification) return;
+    const urgent = (alerts.dueAlerts || []).filter((a) => a.urgency === 'overdue' || a.urgency === 'due_today');
+    for (const item of urgent) {
+      if (state.notifiedInsuranceIds.has(item.id)) continue;
+      state.notifiedInsuranceIds.add(item.id);
+      sendPhoneDueNotification(`Insurance ${item.urgency === 'overdue' ? 'Overdue' : 'Due Today'}: ${item.title}`, item.message);
+      break;
+    }
+  }
+
+  const INS_MESSAGE_PRESETS = {
+    polite: 'Reminder: Your {type} ({policy}) premium of {currency}{amount} is {status_text} (Due: {due_date}). Please pay via HomeLedger UPI.',
+    urgent: 'URGENT INSURANCE DUE: {policy} ({type}) — {currency}{amount} is {status_text} (Due date: {due_date}). Pay today to keep policy active.',
+    family: 'Hi, friendly reminder to pay {policy} ({type}) premium of {currency}{amount}, {status_text} on {due_date}. Shared from HomeLedger.'
+  };
+
+  function renderInsuranceDueAlerts() {
+    const alerts = state.insuranceAlerts;
+    const titleEl = document.getElementById('insDueSummaryTitle');
+    const subEl = document.getElementById('insDueSummarySub');
+    const listEl = document.getElementById('insuranceDueList');
+    if (!alerts || !listEl) return;
+
+    const cfg = alerts.config || {};
+    const phone = cfg.recipientPhone || '';
+    const dueList = alerts.dueAlerts || [];
+    const upcomingAll = alerts.upcomingPolicies || [];
+
+    if (!cfg.enabled) {
+      titleEl.textContent = '🔕 Insurance Due Alerts Paused';
+      subEl.textContent = 'Alerts are turned off. Click Configure Message to enable reminders.';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    if (dueList.length > 0) {
+      titleEl.textContent = `🔔 ${dueList.length} Insurance ${dueList.length === 1 ? 'Due Alert' : 'Due Alerts'} (${formatMoney(alerts.dueTotal)})`;
+      subEl.textContent = `Alert window: within ${cfg.leadDays} day(s) of due date · Ready for Phone Notification, SMS & WhatsApp`;
+    } else if (upcomingAll.length > 0) {
+      const next = upcomingAll[0];
+      titleEl.textContent = '✅ No Urgent Insurance Due This Week';
+      subEl.textContent = `Next renewal: ${next.title} on ${formatDisplayDate(next.dueDate)} (${next.statusText}) · Window: ${cfg.leadDays} days`;
+    } else {
+      titleEl.textContent = '🔔 Insurance Due Messages Ready';
+      subEl.textContent = 'Add a planned policy renewal or monthly/yearly insurance entry to receive automatic due messages.';
+    }
+
+    const displayItems = dueList.length > 0 ? dueList : upcomingAll.slice(0, 2);
+    listEl.innerHTML = displayItems.map((item) => {
+      const cardClass = item.urgency === 'overdue' ? 'is-overdue' : (item.urgency === 'due_today' ? 'is-due-today' : '');
+      const badgeLabel = item.urgency === 'overdue'
+        ? `${Math.abs(item.daysRemaining)}d Overdue`
+        : (item.urgency === 'due_today' ? 'Due Today' : `${item.daysRemaining}d Left`);
+      const smsHref = buildInsSmsHref(phone, item.message);
+      const waHref = buildInsWhatsappHref(phone, item.message);
+
+      return `
+        <div class="ins-due-card ${cardClass}" data-ins-id="${escapeHtml(item.id)}">
+          <div class="ins-due-card-top">
+            <span class="ins-due-title">${escapeHtml(item.title)} · <strong>${escapeHtml(formatMoney(item.amount))}</strong></span>
+            <span class="ins-due-badge">${escapeHtml(badgeLabel)} · ${escapeHtml(formatDisplayDate(item.dueDate))}</span>
+          </div>
+          <div class="ins-due-msg-preview">${escapeHtml(item.message)}</div>
+          <div class="ins-due-actions">
+            <button type="button" class="mini-btn" data-ins-notify="${escapeHtml(item.id)}">🔔 Notify</button>
+            <a class="mini-btn" href="${escapeHtml(smsHref)}" target="_blank" rel="noopener">💬 SMS</a>
+            <a class="mini-btn" href="${escapeHtml(waHref)}" target="_blank" rel="noopener">📲 WhatsApp</a>
+            <button type="button" class="mini-btn" data-ins-copy="${escapeHtml(item.id)}">📋 Copy</button>
+            <button type="button" class="mini-btn mini-upi" data-ins-pay="${escapeHtml(item.id)}">📱 Pay UPI</button>
+            ${item.source === 'planned' ? `<button type="button" class="mini-btn" data-ins-paid="${escapeHtml(item.id)}">✅ Mark Paid</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function updateInsuranceReminderPreview() {
+    const previewEl = document.getElementById('insAlertPreviewText');
+    const tpl = document.getElementById('insAlertTemplate').value.trim() || INS_MESSAGE_PRESETS.polite;
+    const sample = (state.insuranceAlerts?.dueAlerts?.[0]) || (state.insuranceAlerts?.upcomingPolicies?.[0]) || {
+      title: 'Family Health Insurance',
+      typeLabel: 'Health Insurance',
+      amount: 1250,
+      dueDate: state.referenceDate,
+      statusText: 'due in 3 day(s)',
+      daysRemaining: 3
+    };
+    const calc = window.HomeLedgerCalc;
+    const text = calc && calc.formatInsuranceAlertMessage
+      ? calc.formatInsuranceAlertMessage(tpl, sample, state.settings.currency || '₹')
+      : tpl.replace('{policy}', sample.title).replace('{amount}', String(sample.amount));
+    previewEl.textContent = text;
+  }
+
+  function openInsuranceReminderModal() {
+    const cfg = state.settings.insuranceAlerts || state.insuranceAlerts?.config || {};
+    document.getElementById('insAlertEnabled').checked = cfg.enabled !== false;
+    document.getElementById('insAlertPhoneNotify').checked = cfg.phoneNotification !== false;
+    document.getElementById('insAlertLeadDays').value = String(cfg.leadDays ?? 7);
+    document.getElementById('insAlertPhone').value = cfg.recipientPhone || '';
+    document.getElementById('insAlertTemplate').value = cfg.template || INS_MESSAGE_PRESETS.polite;
+    updateInsuranceReminderPreview();
+    document.getElementById('insuranceReminderModal').classList.remove('hidden');
+  }
+
+  function closeInsuranceReminderModal() {
+    document.getElementById('insuranceReminderModal').classList.add('hidden');
   }
 
   function renderAll() {
@@ -1914,7 +2080,103 @@
       }
     });
 
-    // Separate Category Box actions (+ Add, Pay UPI, Filter)
+    // Separate Category Box actions (+ Add, Pay UPI, Filter, Insurance Due Messages)
+    document.getElementById('openInsuranceReminderBtn').addEventListener('click', openInsuranceReminderModal);
+    document.getElementById('insDueConfigBtn').addEventListener('click', openInsuranceReminderModal);
+    document.getElementById('closeInsReminderModalBtn').addEventListener('click', closeInsuranceReminderModal);
+    document.getElementById('cancelInsReminderBtn').addEventListener('click', closeInsuranceReminderModal);
+    document.getElementById('insAlertTemplate').addEventListener('input', updateInsuranceReminderPreview);
+
+    document.querySelectorAll('.ins-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (INS_MESSAGE_PRESETS[key]) {
+          document.getElementById('insAlertTemplate').value = INS_MESSAGE_PRESETS[key];
+          updateInsuranceReminderPreview();
+        }
+      });
+    });
+
+    document.getElementById('insTestNotifyBtn').addEventListener('click', () => {
+      const msg = document.getElementById('insAlertPreviewText').textContent || 'Insurance premium due reminder';
+      sendPhoneDueNotification('HomeLedger Insurance Due Alert', msg);
+    });
+
+    document.getElementById('insSchedulePolicyBtn').addEventListener('click', () => {
+      closeInsuranceReminderModal();
+      openExpenseModal({ mode: 'create', futurePreset: true, defaultCategoryOverride: 'insurance_health' });
+    });
+
+    document.getElementById('insuranceReminderForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await apiRequest('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          insuranceAlerts: {
+            enabled: document.getElementById('insAlertEnabled').checked,
+            phoneNotification: document.getElementById('insAlertPhoneNotify').checked,
+            leadDays: Number(document.getElementById('insAlertLeadDays').value) || 7,
+            recipientPhone: document.getElementById('insAlertPhone').value.trim(),
+            template: document.getElementById('insAlertTemplate').value.trim()
+          }
+        })
+      });
+      closeInsuranceReminderModal();
+      showToast('Insurance due message settings saved');
+      await loadDashboard();
+    });
+
+    document.getElementById('insuranceDueList').addEventListener('click', async (e) => {
+      const allPolicies = [...(state.insuranceAlerts?.dueAlerts || []), ...(state.insuranceAlerts?.upcomingPolicies || [])];
+      const findItem = (id) => allPolicies.find((x) => x.id === id);
+
+      const notifyBtn = e.target.closest('[data-ins-notify]');
+      if (notifyBtn) {
+        const item = findItem(notifyBtn.dataset.insNotify);
+        if (item) sendPhoneDueNotification(`Insurance Due: ${item.title}`, item.message);
+        return;
+      }
+
+      const copyBtn = e.target.closest('[data-ins-copy]');
+      if (copyBtn) {
+        const item = findItem(copyBtn.dataset.insCopy);
+        if (item) {
+          try {
+            await navigator.clipboard.writeText(item.message);
+            showToast('Reminder message copied');
+          } catch {
+            showToast(item.message);
+          }
+        }
+        return;
+      }
+
+      const payBtn = e.target.closest('[data-ins-pay]');
+      if (payBtn) {
+        const item = findItem(payBtn.dataset.insPay);
+        if (item) {
+          openUpiModal({
+            linkedId: item.source === 'planned' ? item.id : '',
+            category: item.category,
+            title: item.title,
+            amount: item.amount,
+            notes: `Insurance premium due ${item.dueDate}`
+          });
+        }
+        return;
+      }
+
+      const paidBtn = e.target.closest('[data-ins-paid]');
+      if (paidBtn) {
+        await apiRequest(`/api/expenses/${encodeURIComponent(paidBtn.dataset.insPaid)}/mark-paid`, {
+          method: 'POST',
+          body: JSON.stringify({ date: state.referenceDate })
+        });
+        showToast('Insurance premium marked as paid');
+        await loadDashboard();
+      }
+    });
+
     document.getElementById('categoryBoxesSection').addEventListener('click', (e) => {
       const addBtn = e.target.closest('[data-box-add]');
       if (addBtn) {

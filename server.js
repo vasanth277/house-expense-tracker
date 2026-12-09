@@ -13,6 +13,7 @@ const {
   summarizeExpenses,
   buildSpendPlan,
   buildCategoryBoxesSummary,
+  buildInsuranceDueAlerts,
   expensesToCsv
 } = require('./lib/calculator');
 const { ExpenseStore } = require('./lib/storage');
@@ -163,6 +164,7 @@ function createAppServer(options = {}) {
         const summary = summarizeExpenses(expenses, refDate, settings.budgets);
         const spendPlan = buildSpendPlan(summary, settings.account);
         const categoryBoxes = buildCategoryBoxesSummary(expenses, refDate);
+        const insuranceAlerts = buildInsuranceDueAlerts(expenses, settings, refDate);
         const filtered = filterExpenses(expenses, { period, date: refDate, category, search });
         const insights = generateSmartInsights(expenses, summary, settings.currency, spendPlan);
 
@@ -173,6 +175,7 @@ function createAppServer(options = {}) {
           summary,
           spendPlan,
           categoryBoxes,
+          insuranceAlerts,
           insights,
           expenses: filtered
         });

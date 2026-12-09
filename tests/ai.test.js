@@ -49,6 +49,10 @@ test('parseNaturalExpense parses current bill, small multi-expenses, itemized gr
 
   const vehicleIns = parseNaturalExpense('paid bike insurance 2400', '2026-12-09');
   assert.equal(vehicleIns[0].category, 'insurance_vehicle');
+
+  const onlineShop = parseNaturalExpense('amazon headphones 1499', '2026-12-09');
+  assert.equal(onlineShop[0].category, 'online_shopping');
+  assert.equal(onlineShop[0].amount, 1499);
 });
 
 test('generateSmartInsights and answerLocalQuestion report petty, travel, utilities, and future data', () => {

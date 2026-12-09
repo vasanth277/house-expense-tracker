@@ -129,10 +129,12 @@
       { type: 'expense', title: 'Electricity / Current Bill', category: 'utilities', date: twoDaysAgo, amount: 2150, paymentMethod: 'UPI / Bank', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'Family Health Insurance', category: 'insurance_health', date: twoDaysAgo, amount: 1250, paymentMethod: 'Auto-Debit', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'Term Life Insurance', category: 'insurance_life', date: twoDaysAgo, amount: 600, paymentMethod: 'Auto-Debit', frequency: 'monthly', status: 'paid' },
-      { type: 'expense', title: 'Clothes & Household Shopping', category: 'shopping', date: threeDaysAgo, amount: 1490, paymentMethod: 'Card', frequency: 'one-time', status: 'paid' },
+      { type: 'expense', title: 'Clothes & Store Shopping', category: 'shopping', date: threeDaysAgo, amount: 1490, paymentMethod: 'Card', frequency: 'one-time', status: 'paid' },
+      { type: 'expense', title: 'Amazon Online Household Order', category: 'online_shopping', date: yesterday, amount: 1299, paymentMethod: 'UPI / Bank', frequency: 'one-time', status: 'paid' },
       { type: 'expense', title: 'House Rent & Maintenance', category: 'housing', date: firstOfMonth, amount: 14500, paymentMethod: 'UPI / Bank', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'SIP Mutual Fund Savings', category: 'savings', date: firstOfMonth, amount: 5000, paymentMethod: 'Auto-Debit', frequency: 'monthly', status: 'paid' },
-      { type: 'expense', title: 'Planned Weekend Family Trip', category: 'travel', date: inFiveDays, amount: 3500, paymentMethod: 'Card', frequency: 'one-time', status: 'planned' }
+      { type: 'expense', title: 'Planned Weekend Family Trip', category: 'travel', date: inFiveDays, amount: 3500, paymentMethod: 'Card', frequency: 'one-time', status: 'planned' },
+      { type: 'expense', title: 'Upcoming Vehicle Insurance Renewal', category: 'insurance_vehicle', date: calc.addDays(baseDate, 3), amount: 2800, paymentMethod: 'UPI / Bank', frequency: 'yearly', status: 'planned' }
     ];
 
     return samples.map((s, idx) => ({
@@ -189,7 +191,8 @@
             currency: '₹',
             budgets: { daily: 1200, weekly: 7500, monthly: 32000, grocery: 12000 },
             account: { ...DEFAULT_ACCOUNT },
-            security: { lockEnabled: false, fingerprintEnabled: false, webauthnCredentialId: null, pinHash: null, pinSalt: null }
+            security: { lockEnabled: false, fingerprintEnabled: false, webauthnCredentialId: null, pinHash: null, pinSalt: null },
+            insuranceAlerts: { ...calc.DEFAULT_INSURANCE_ALERTS }
           },
           expenses: buildSeedExpenses()
         };
@@ -226,7 +229,8 @@
         security: {
           ...restSec,
           hasPin: Boolean(pinHash && pinSalt)
-        }
+        },
+        insuranceAlerts: calc.normalizeInsuranceAlertSettings(s.insuranceAlerts)
       };
     }
 
@@ -350,6 +354,7 @@
         const summary = calc.summarizeExpenses(data.expenses, refDate, pubSettings.budgets);
         const spendPlan = calc.buildSpendPlan(summary, pubSettings.account);
         const categoryBoxes = calc.buildCategoryBoxesSummary(data.expenses, refDate);
+        const insuranceAlerts = calc.buildInsuranceDueAlerts(data.expenses, pubSettings, refDate);
         const filtered = calc.filterExpenses(data.expenses, { period, date: refDate, category, search });
         const insights = ai.generateSmartInsights(data.expenses, summary, pubSettings.currency, spendPlan);
         return jsonResp(200, {
@@ -359,6 +364,7 @@
           summary,
           spendPlan,
           categoryBoxes,
+          insuranceAlerts,
           insights,
           expenses: filtered
         });
@@ -413,6 +419,12 @@
           ...acct,
           accountNumber: acct.accountNumber ? String(acct.accountNumber) : data.settings.account.accountNumber
         };
+        if (body.insuranceAlerts) {
+          data.settings.insuranceAlerts = calc.normalizeInsuranceAlertSettings({
+            ...data.settings.insuranceAlerts,
+            ...body.insuranceAlerts
+          });
+        }
         writeState(data);
         return jsonResp(200, { settings: publicSettings(data.settings) });
       }

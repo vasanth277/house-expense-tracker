@@ -2169,3 +2169,158 @@ body {
     min-width: 100%;
   }
 }
+
+/* ---------- Insurance Due Messages & Alerts ---------- */
+.ins-due-wrap {
+  margin: 0 16px 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #ddd6fe;
+  background: #f5f3ff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ins-due-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ins-due-head strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #4c1d95;
+}
+
+.ins-due-sub {
+  display: block;
+  font-size: 0.8rem;
+  color: #6d28d9;
+  margin-top: 2px;
+}
+
+.ins-due-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ins-due-card {
+  background: #ffffff;
+  border: 1px solid #e9d5ff;
+  border-left: 4px solid #7c3aed;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ins-due-card.is-overdue {
+  border-left-color: #dc2626;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.ins-due-card.is-due-today {
+  border-left-color: #d97706;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.ins-due-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ins-due-title {
+  font-weight: 700;
+  color: var(--forest-900);
+  font-size: 0.9rem;
+}
+
+.ins-due-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.ins-due-card.is-overdue .ins-due-badge {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.ins-due-card.is-due-today .ins-due-badge {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.ins-due-msg-preview {
+  font-size: 0.8rem;
+  color: #374151;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 7px 9px;
+  line-height: 1.4;
+}
+
+.ins-due-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ins-template-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+  background: #ffffff;
+}
+
+.ins-preview-card {
+  margin-top: 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.ins-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.ins-preview-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ins-preview-body {
+  font-size: 0.88rem;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+  line-height: 1.45;
+}

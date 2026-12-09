@@ -1,9 +1,15 @@
 package com.homeledger.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
@@ -26,7 +32,21 @@ public class MainActivity extends Activity {
 
     private static final String VIRTUAL_HOST = "appassets.androidplatform.net";
     private static final int KEYGUARD_REQUEST_CODE = 9001;
+    private static final int NOTIFICATION_PERM_REQUEST_CODE = 9002;
+    private static final String INSURANCE_CHANNEL_ID = "homeledger_insurance_due";
     private WebView webView;
+
+    private void ensureNotificationChannel() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        NotificationChannel ch = new NotificationChannel(
+            INSURANCE_CHANNEL_ID,
+            "Insurance Due Reminders",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        ch.setDescription("Alerts when an insurance policy premium is due soon or overdue");
+        nm.createNotificationChannel(ch);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -185,6 +205,39 @@ public class MainActivity extends Activity {
                 }
                 notifyBiometricResult(false, "No device biometric or screen lock configured");
             });
+        }
+
+        @JavascriptInterface
+        public boolean showNotification(final String title, final String message) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERM_REQUEST_CODE);
+                    }
+                }
+                ensureNotificationChannel();
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (nm == null) return;
+                Intent launchIntent = new Intent(MainActivity.this, MainActivity.class);
+                launchIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent pi = PendingIntent.getActivity(
+                    MainActivity.this,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                Notification notification = new Notification.Builder(MainActivity.this, INSURANCE_CHANNEL_ID)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(title != null && !title.isEmpty() ? title : "Insurance Due Reminder")
+                    .setContentText(message != null ? message : "")
+                    .setStyle(new Notification.BigTextStyle().bigText(message != null ? message : ""))
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .build();
+                int notifyId = (int) (System.currentTimeMillis() & 0x7fffffff);
+                nm.notify(notifyId, notification);
+            });
+            return true;
         }
     }
 }
