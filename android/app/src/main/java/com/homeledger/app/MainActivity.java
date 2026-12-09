@@ -27,6 +27,7 @@ import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.UUID;
 
 public class MainActivity extends Activity {
 
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     private static final int NOTIFICATION_PERM_REQUEST_CODE = 9002;
     private static final String INSURANCE_CHANNEL_ID = "homeledger_insurance_due";
     private WebView webView;
+    private boolean biometricInProgress = false;
 
     private void ensureNotificationChannel() {
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -134,15 +136,18 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == KEYGUARD_REQUEST_CODE) {
-            notifyBiometricResult(resultCode == RESULT_OK, resultCode == RESULT_OK ? "" : "Authentication cancelled");
+            String proof = resultCode == RESULT_OK ? UUID.randomUUID().toString() : "";
+            notifyBiometricResult(resultCode == RESULT_OK, resultCode == RESULT_OK ? "" : "Authentication cancelled", proof);
         }
     }
 
-    private void notifyBiometricResult(final boolean success, final String message) {
+    private void notifyBiometricResult(final boolean success, final String message, final String proof) {
         runOnUiThread(() -> {
+            biometricInProgress = false;
             if (webView != null) {
                 String safeMsg = message == null ? "" : message.replace("'", "\\'");
-                webView.evaluateJavascript("window.__homeledgerBioResolve && window.__homeledgerBioResolve(" + success + ", '" + safeMsg + "');", null);
+                String safeProof = proof == null ? "" : proof.replace("'", "\\'");
+                webView.evaluateJavascript("window.__homeledgerBioResolve && window.__homeledgerBioResolve(" + success + ", '" + safeMsg + "', '" + safeProof + "');", null);
             }
         });
     }
@@ -150,60 +155,75 @@ public class MainActivity extends Activity {
     public class NativeBridge {
         @JavascriptInterface
         public boolean isBiometricAvailable() {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 BiometricManager bm = getSystemService(BiometricManager.class);
                 if (bm != null) {
-                    int res = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
-                    return res == BiometricManager.BIOMETRIC_SUCCESS;
+                    return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+                        || bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS;
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                BiometricManager bm = getSystemService(BiometricManager.class);
+                if (bm != null) {
+                    return bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
                 }
             }
-            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            return km != null && km.isDeviceSecure();
+            return getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
         }
 
         @JavascriptInterface
         public void verifyBiometric(final String title, final String subtitle) {
             runOnUiThread(() -> {
+                if (biometricInProgress) {
+                    return;
+                }
+                if (!isBiometricAvailable()) {
+                    notifyBiometricResult(false, "No fingerprint / biometric enrolled in Android Settings.", "");
+                    return;
+                }
+                biometricInProgress = true;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     try {
                         BiometricPrompt.Builder builder = new BiometricPrompt.Builder(MainActivity.this)
-                            .setTitle(title != null ? title : "HomeLedger Security")
-                            .setSubtitle(subtitle != null ? subtitle : "Verify fingerprint or device lock");
+                            .setTitle(title != null ? title : "HomeLedger Fingerprint")
+                            .setSubtitle(subtitle != null ? subtitle : "Touch your fingerprint sensor to unlock")
+                            .setNegativeButton("Cancel", getMainExecutor(), (dialog, which) ->
+                                notifyBiometricResult(false, "Fingerprint cancelled", ""));
+
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            builder.setDeviceCredentialAllowed(true);
-                        } else {
-                            builder.setNegativeButton("Use PIN", getMainExecutor(), (dialog, which) ->
-                                notifyBiometricResult(false, "Cancelled"));
+                            builder.setConfirmationRequired(true);
                         }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            BiometricManager bm = getSystemService(BiometricManager.class);
+                            int authType = (bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS)
+                                ? BiometricManager.Authenticators.BIOMETRIC_STRONG
+                                : BiometricManager.Authenticators.BIOMETRIC_WEAK;
+                            builder.setAllowedAuthenticators(authType);
+                        }
+
                         BiometricPrompt prompt = builder.build();
                         prompt.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                             @Override
                             public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                                notifyBiometricResult(true, "");
+                                notifyBiometricResult(true, "", UUID.randomUUID().toString());
                             }
 
                             @Override
                             public void onAuthenticationError(int errorCode, CharSequence errString) {
-                                notifyBiometricResult(false, errString != null ? errString.toString() : "Authentication error");
+                                notifyBiometricResult(false, errString != null ? errString.toString() : "Fingerprint error", "");
                             }
 
                             @Override
                             public void onAuthenticationFailed() {
-                                // Let user retry
+                                // Keep prompt open for another finger attempt
                             }
                         });
                         return;
-                    } catch (Exception ignored) { }
-                }
-                KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-                if (km != null && km.isDeviceSecure()) {
-                    Intent intent = km.createConfirmDeviceCredentialIntent(title, subtitle);
-                    if (intent != null) {
-                        startActivityForResult(intent, KEYGUARD_REQUEST_CODE);
+                    } catch (Exception e) {
+                        notifyBiometricResult(false, "Fingerprint prompt failed: " + e.getMessage(), "");
                         return;
                     }
                 }
-                notifyBiometricResult(false, "No device biometric or screen lock configured");
+                notifyBiometricResult(false, "Fingerprint prompt requires Android 9+ or Security PIN.", "");
             });
         }
 

@@ -457,6 +457,17 @@
         return jsonResp(200, { settings: publicSettings(data.settings) });
       }
 
+      if (pathname === '/api/security/fingerprint-only' && method === 'POST') {
+        if (!data.settings.security.fingerprintEnabled) {
+          return jsonResp(400, { error: 'Register Fingerprint Lock first before switching to Fingerprint-Only mode.' });
+        }
+        data.settings.security.pinHash = null;
+        data.settings.security.pinSalt = null;
+        data.settings.security.lockEnabled = true;
+        writeState(data);
+        return jsonResp(200, { settings: publicSettings(data.settings) });
+      }
+
       if (pathname === '/api/ai/quick-add' && method === 'POST') {
         const drafts = ai.parseNaturalExpense(body.text || '', body.date || calc.todayDateString());
         if (drafts.length === 0) return jsonResp(400, { error: 'Could not detect expense and amount.' });

@@ -25,7 +25,9 @@
     expenses: [],
     expandedRows: new Set(),
     pendingAiDrafts: [],
-    deferredInstallPrompt: null
+    deferredInstallPrompt: null,
+    fingerprintAuthInFlight: false,
+    fingerprintPromptedLock: false
   };
 
   function getSessionToken() {
@@ -1203,10 +1205,16 @@
     document.getElementById('headerLockBtn').classList.toggle('hidden', !lockEnabled);
     document.getElementById('lockNowModalBtn').classList.toggle('hidden', !lockEnabled);
     document.getElementById('disableSecurityBtn').classList.toggle('hidden', !lockEnabled);
+    const fpOnlyBtn = document.getElementById('fingerprintOnlyBtn');
+    if (fpOnlyBtn) {
+      fpOnlyBtn.classList.toggle('hidden', !(sec.fingerprintEnabled && sec.hasPin));
+    }
 
     const statusText = document.getElementById('securityStatusText');
     if (!lockEnabled) {
       statusText.textContent = 'App lock is currently disabled.';
+    } else if (sec.fingerprintEnabled && !sec.hasPin) {
+      statusText.textContent = 'App lock enabled (Fingerprint Only — Touch Required).';
     } else {
       const methods = [];
       if (sec.fingerprintEnabled) methods.push('Fingerprint / Biometric');
@@ -1219,8 +1227,24 @@
     if (lockEnabled && !isUnlocked) {
       document.getElementById('unlockFingerprintBtn').classList.toggle('hidden', !sec.fingerprintEnabled);
       document.getElementById('unlockPinForm').classList.toggle('hidden', !sec.hasPin);
+      const subEl = document.getElementById('lockScreenSubtitle');
+      if (subEl) {
+        subEl.textContent = sec.fingerprintEnabled && !sec.hasPin
+          ? 'Touch your fingerprint sensor to unlock HomeLedger.'
+          : 'Touch fingerprint or enter your Security PIN to unlock HomeLedger.';
+      }
       lockScreen.classList.remove('hidden');
+      if (
+        sec.fingerprintEnabled &&
+        !state.fingerprintPromptedLock &&
+        window.HomeLedgerNative &&
+        typeof window.HomeLedgerNative.verifyBiometric === 'function'
+      ) {
+        state.fingerprintPromptedLock = true;
+        setTimeout(() => triggerFingerprintUnlock(), 180);
+      }
     } else {
+      state.fingerprintPromptedLock = false;
       lockScreen.classList.add('hidden');
     }
   }
@@ -1787,11 +1811,14 @@
         let credentialId = null;
         if (window.HomeLedgerNative && typeof window.HomeLedgerNative.verifyBiometric === 'function') {
           window.__homeledgerBioResolve = null;
-          const ok = await new Promise((resolve, reject) => {
-            window.__homeledgerBioResolve = (success, msg) => (success ? resolve(true) : reject(new Error(msg || 'Biometric verification cancelled.')));
-            window.HomeLedgerNative.verifyBiometric('Enable Fingerprint Lock', 'Verify your phone fingerprint or screen lock');
+          const proof = await new Promise((resolve, reject) => {
+            window.__homeledgerBioResolve = (success, msg, bioProof) => {
+              if (success === true && bioProof) resolve(bioProof);
+              else reject(new Error(msg || 'Fingerprint verification cancelled.'));
+            };
+            window.HomeLedgerNative.verifyBiometric('Register Fingerprint Lock', 'Touch your phone fingerprint sensor to register');
           });
-          if (ok) credentialId = 'android-native-biometric';
+          if (proof) credentialId = 'android-native-biometric';
         } else {
           if (!window.PublicKeyCredential) {
             throw new Error('WebAuthn fingerprint is not supported in this browser. Set a Security PIN instead.');
@@ -1840,20 +1867,39 @@
       showToast('Security lock disabled');
     });
 
-    // Unlock via Fingerprint (WebAuthn or native Android Biometric)
-    document.getElementById('unlockFingerprintBtn').addEventListener('click', async () => {
+    document.getElementById('fingerprintOnlyBtn').addEventListener('click', async () => {
+      const feedback = document.getElementById('securityFeedback');
+      try {
+        const res = await apiRequest('/api/security/fingerprint-only', { method: 'POST' });
+        state.settings = res.settings;
+        feedback.textContent = 'Fingerprint-Only mode enabled (PIN removed).';
+        syncSecurityUi();
+        showToast('Fingerprint-Only lock active');
+      } catch (err) {
+        feedback.textContent = err.message;
+      }
+    });
+
+    async function triggerFingerprintUnlock() {
+      if (state.fingerprintAuthInFlight) return;
+      const sec = state.settings.security || {};
+      if (!sec.lockEnabled || !sec.fingerprintEnabled || getSessionToken()) return;
+      state.fingerprintAuthInFlight = true;
       const errBox = document.getElementById('lockErrorBox');
       errBox.classList.add('hidden');
       try {
-        const credId = state.settings.security?.webauthnCredentialId;
+        const credId = sec.webauthnCredentialId;
         if (window.HomeLedgerNative && typeof window.HomeLedgerNative.verifyBiometric === 'function') {
           await new Promise((resolve, reject) => {
-            window.__homeledgerBioResolve = (success, msg) => (success ? resolve(true) : reject(new Error(msg || 'Biometric cancelled.')));
-            window.HomeLedgerNative.verifyBiometric('Unlock HomeLedger', 'Verify your fingerprint or screen lock');
+            window.__homeledgerBioResolve = (success, msg, bioProof) => {
+              if (success === true && bioProof) resolve(bioProof);
+              else reject(new Error(msg || 'Fingerprint check cancelled.'));
+            };
+            window.HomeLedgerNative.verifyBiometric('Unlock HomeLedger', 'Touch your fingerprint sensor to unlock');
           });
         } else {
           if (!credId) throw new Error('No registered fingerprint found.');
-          await navigator.credentials.get({
+          const assertion = await navigator.credentials.get({
             publicKey: {
               challenge: crypto.getRandomValues(new Uint8Array(32)),
               allowCredentials: [{ type: 'public-key', id: base64UrlDecode(credId) }],
@@ -1861,6 +1907,9 @@
               timeout: 60000
             }
           });
+          if (!assertion || !assertion.rawId || base64UrlEncode(assertion.rawId) !== credId || !assertion.response?.signature) {
+            throw new Error('Fingerprint verification did not match.');
+          }
         }
         const verifyRes = await apiRequest('/api/security/verify-fingerprint', {
           method: 'POST',
@@ -1871,8 +1920,25 @@
         await loadDashboard();
         showToast('Unlocked with fingerprint');
       } catch (err) {
-        errBox.textContent = err.message || 'Fingerprint check failed. Try PIN unlock.';
+        errBox.textContent = err.message || 'Fingerprint check failed. Touch Fingerprint again or use PIN.';
         errBox.classList.remove('hidden');
+      } finally {
+        state.fingerprintAuthInFlight = false;
+      }
+    }
+
+    // Unlock via Fingerprint (Touch button or touch lock card when Fingerprint is enabled)
+    document.getElementById('unlockFingerprintBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerFingerprintUnlock();
+    });
+
+    document.getElementById('lockScreen').addEventListener('click', (e) => {
+      if (e.target.closest('#unlockPinForm') || e.target.closest('input') || e.target.closest('button')) {
+        return;
+      }
+      if (state.settings.security?.fingerprintEnabled) {
+        triggerFingerprintUnlock();
       }
     });
 

@@ -253,9 +253,30 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     });
     assert.equal(res.status, 200);
 
+    res = await fetch(`${ctx.baseUrl}/api/security/fingerprint`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-token': unlockData.sessionToken
+      },
+      body: JSON.stringify({ credentialId: 'test-bio-cred' })
+    });
+    assert.equal(res.status, 200);
+    const bioRes = await res.json();
+    assert.equal(bioRes.settings.security.fingerprintEnabled, true);
+
+    res = await fetch(`${ctx.baseUrl}/api/security/fingerprint-only`, {
+      method: 'POST',
+      headers: { 'x-session-token': bioRes.sessionToken }
+    });
+    assert.equal(res.status, 200);
+    const fpOnly = await res.json();
+    assert.equal(fpOnly.settings.security.fingerprintEnabled, true);
+    assert.equal(fpOnly.settings.security.hasPin, false);
+
     res = await fetch(`${ctx.baseUrl}/api/security/disable`, {
       method: 'POST',
-      headers: { 'x-session-token': unlockData.sessionToken }
+      headers: { 'x-session-token': bioRes.sessionToken }
     });
     assert.equal(res.status, 200);
     assert.equal((await res.json()).settings.security.lockEnabled, false);

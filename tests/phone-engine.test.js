@@ -89,4 +89,20 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
   assert.ok(phoneDash.insuranceAlerts.dueAlerts.length >= 1);
   assert.match(phoneDash.insuranceAlerts.dueAlerts[0].message, /DUE MSG:/);
   assert.ok(phoneDash.categoryBoxes.shopping.online.monthly >= 1299);
+
+  // Switch to Fingerprint-Only mode (clears PIN while keeping biometric lock)
+  res = await engine.handleRequest('/api/security/fingerprint', {
+    method: 'POST',
+    headers: { 'x-session-token': pinRes.sessionToken },
+    body: JSON.stringify({ credentialId: 'android-native-biometric' })
+  });
+  assert.equal(res.status, 200);
+  res = await engine.handleRequest('/api/security/fingerprint-only', {
+    method: 'POST',
+    headers: { 'x-session-token': pinRes.sessionToken }
+  });
+  assert.equal(res.status, 200);
+  const fpOnlyPhone = await res.json();
+  assert.equal(fpOnlyPhone.settings.security.fingerprintEnabled, true);
+  assert.equal(fpOnlyPhone.settings.security.hasPin, false);
 });

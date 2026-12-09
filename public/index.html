@@ -987,7 +987,8 @@
               <button type="button" class="btn btn-secondary btn-sm" id="savePinBtn">Enable PIN Lock</button>
             </div>
             <div class="security-btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="enableFingerprintBtn">Register Fingerprint / Biometric</button>
+              <button type="button" class="btn btn-primary btn-sm" id="enableFingerprintBtn">Register Fingerprint Lock</button>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="fingerprintOnlyBtn">Fingerprint Only (Remove PIN)</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="lockNowModalBtn">Lock App Now</button>
               <button type="button" class="btn btn-danger btn-sm hidden" id="disableSecurityBtn">Disable Lock</button>
             </div>
@@ -1098,10 +1099,11 @@
     <div class="biometric-lock-card">
       <div class="loading-mark">₹</div>
       <h2 id="lockScreenTitle">HomeLedger Security Lock</h2>
-      <p class="panel-subtitle">Verify your fingerprint or security PIN to open your household finance workspace.</p>
+      <p class="panel-subtitle" id="lockScreenSubtitle">Touch the fingerprint sensor below to verify and unlock your household finance workspace.</p>
       <div class="form-error hidden" id="lockErrorBox"></div>
       <button type="button" class="btn btn-primary biometric-unlock-btn hidden" id="unlockFingerprintBtn">
-        Unlock with Fingerprint
+        <span class="biometric-touch-icon" aria-hidden="true">👆</span>
+        <span>Touch Fingerprint to Unlock</span>
       </button>
       <form id="unlockPinForm" class="unlock-pin-form">
         <input type="password" inputmode="numeric" maxlength="6" id="unlockPinInput" placeholder="Enter 4–6 digit PIN" aria-label="Enter security PIN" />

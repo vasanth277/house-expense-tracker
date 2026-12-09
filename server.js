@@ -293,6 +293,11 @@ function createAppServer(options = {}) {
         return sendJson(res, 200, { settings: updated });
       }
 
+      if (pathname === '/api/security/fingerprint-only' && method === 'POST') {
+        const updated = store.clearPinKeepFingerprint();
+        return sendJson(res, 200, { settings: updated });
+      }
+
       if (pathname === '/api/export.csv' && method === 'GET') {
         const refDate = reqUrl.searchParams.get('date') || todayDateString();
         const period = reqUrl.searchParams.get('period') || 'all';
