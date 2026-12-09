@@ -2146,6 +2146,22 @@
       }
     });
 
+    // Dismissible Quick Setup & Privacy Bar
+    const trustBar = document.getElementById('trustSetupBar');
+    if (trustBar) {
+      try {
+        if (localStorage.getItem('hl_hide_trust_bar') === '1') {
+          trustBar.classList.add('hidden');
+        }
+      } catch { /* ignore */ }
+      document.getElementById('quickBankSetupBtn')?.addEventListener('click', openSettingsModal);
+      document.getElementById('quickInsAlertBtn')?.addEventListener('click', openInsuranceReminderModal);
+      document.getElementById('dismissTrustBarBtn')?.addEventListener('click', () => {
+        trustBar.classList.add('hidden');
+        try { localStorage.setItem('hl_hide_trust_bar', '1'); } catch { /* ignore */ }
+      });
+    }
+
     // Separate Category Box actions (+ Add, Pay UPI, Filter, Insurance Due Messages)
     document.getElementById('openInsuranceReminderBtn').addEventListener('click', openInsuranceReminderModal);
     document.getElementById('insDueConfigBtn').addEventListener('click', openInsuranceReminderModal);
