@@ -12,9 +12,12 @@
     incomeCategories: [],
     settings: {
       currency: '₹',
-      budgets: { daily: 1200, weekly: 7500, monthly: 32000, grocery: 12000 }
+      budgets: { daily: 1200, weekly: 7500, monthly: 32000, grocery: 12000 },
+      account: { accountName: 'Primary Household Bank', openingBalance: 25000, cashInHand: 2500, emergencyReservePercent: 20 },
+      security: { lockEnabled: false, fingerprintEnabled: false, webauthnCredentialId: null, hasPin: false }
     },
     summary: null,
+    spendPlan: null,
     insights: [],
     expenses: [],
     expandedRows: new Set(),
@@ -119,6 +122,9 @@
       banner.classList.add('hidden');
       state.categoryFilter = 'all';
       loadDashboard();
+    } else if (navKey === 'account') {
+      banner.classList.add('hidden');
+      document.getElementById('spendPlanSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (navKey === 'groceries') {
       setActivePeriodTab('monthly');
       state.categoryFilter = 'groceries';
@@ -168,9 +174,11 @@
     state.incomeCategories = data.incomeCategories || [];
     state.settings = data.settings;
     state.summary = data.summary;
+    state.spendPlan = data.spendPlan || null;
     state.insights = data.insights || [];
     state.expenses = sortExpenses(data.expenses);
 
+    syncSecurityUi();
     populateCategorySelects();
     renderAll();
   }
@@ -662,8 +670,51 @@
     }).join('');
   }
 
+  function renderSpendPlan() {
+    const sp = state.spendPlan;
+    if (!sp) return;
+
+    document.getElementById('spendPlanSubtitle').textContent =
+      `${sp.accountName} · Opening ${formatMoney(sp.openingBalance)} + Net Cash Flow`;
+    document.getElementById('spTotalAvailable').textContent = formatMoney(sp.totalAvailable);
+    document.getElementById('spBankCashSplit').textContent =
+      `Bank ${formatMoney(sp.bankBalance)} + Cash ${formatMoney(sp.cashInHand)}`;
+    document.getElementById('spFutureReserved').textContent = formatMoney(sp.futureReserved);
+    document.getElementById('spEmergencyLabel').textContent =
+      `Emergency Buffer (${sp.emergencyReservePercent}%)`;
+    document.getElementById('spEmergencyReserve').textContent = formatMoney(sp.emergencyReserve);
+    document.getElementById('spSafeToSpend').textContent = formatMoney(sp.safeToSpend);
+    document.getElementById('spDailyWeeklyAllow').textContent =
+      `Safe: ${formatMoney(sp.safeDailySpend)}/day · ${formatMoney(sp.safeWeeklySpend)}/week`;
+    document.getElementById('spDaysLeftNote').textContent =
+      `Plan across ${sp.daysLeftInMonth} remaining day(s) this month`;
+
+    const statusPill = document.getElementById('spendPlanStatusPill');
+    statusPill.textContent = sp.headline;
+    statusPill.className = `kpi-pill ${sp.status === 'deficit' ? 'is-over' : 'pill-emerald'}`;
+
+    const listEl = document.getElementById('spendAllocList');
+    listEl.innerHTML = sp.allocations.map((alloc) => `
+      <div class="cat-row">
+        <div class="cat-row-top">
+          <span class="cat-name-wrap">
+            <i class="cat-dot" style="background:${alloc.color}"></i>
+            ${escapeHtml(alloc.label)}
+          </span>
+          <span class="cat-amount">
+            ${formatMoney(alloc.amount)} <span>(${alloc.percent}%)</span>
+          </span>
+        </div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill" style="width:${alloc.percent}%; background:${alloc.color}"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
   function renderAll() {
     renderKpis();
+    renderSpendPlan();
     renderPeriodStrip();
     renderChart();
     renderCategoryBreakdown();
@@ -795,12 +846,93 @@
     document.getElementById('expenseModal').classList.add('hidden');
   }
 
+  function base64UrlEncode(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.byteLength; i += 1) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function base64UrlDecode(str) {
+    const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  async function detectBiometricSupport() {
+    const badge = document.getElementById('biometricSupportBadge');
+    if (!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+      badge.textContent = 'PIN Lock Ready (No WebAuthn)';
+      return false;
+    }
+    try {
+      const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      badge.textContent = available ? 'Fingerprint / Biometric Ready' : 'PIN Lock Ready (No Sensor)';
+      return available;
+    } catch {
+      badge.textContent = 'PIN Lock Ready';
+      return false;
+    }
+  }
+
+  function syncSecurityUi() {
+    const sec = state.settings.security || {};
+    const lockEnabled = Boolean(sec.lockEnabled);
+
+    document.getElementById('sidebarLockBtn').classList.toggle('hidden', !lockEnabled);
+    document.getElementById('headerLockBtn').classList.toggle('hidden', !lockEnabled);
+    document.getElementById('lockNowModalBtn').classList.toggle('hidden', !lockEnabled);
+    document.getElementById('disableSecurityBtn').classList.toggle('hidden', !lockEnabled);
+
+    const statusText = document.getElementById('securityStatusText');
+    if (!lockEnabled) {
+      statusText.textContent = 'App lock is currently disabled.';
+    } else {
+      const methods = [];
+      if (sec.fingerprintEnabled) methods.push('Fingerprint / Biometric');
+      if (sec.hasPin) methods.push('Security PIN');
+      statusText.textContent = `App lock enabled (${methods.join(' + ') || 'Active'}).`;
+    }
+
+    const lockScreen = document.getElementById('lockScreen');
+    const isUnlocked = sessionStorage.getItem('hl-unlocked') === 'true';
+    if (lockEnabled && !isUnlocked) {
+      document.getElementById('unlockFingerprintBtn').classList.toggle('hidden', !sec.fingerprintEnabled);
+      document.getElementById('unlockPinForm').classList.toggle('hidden', !sec.hasPin);
+      lockScreen.classList.remove('hidden');
+    } else {
+      lockScreen.classList.add('hidden');
+    }
+  }
+
+  function lockWorkspaceNow() {
+    sessionStorage.removeItem('hl-unlocked');
+    closeSettingsModal();
+    syncSecurityUi();
+  }
+
   function openSettingsModal() {
+    const acct = state.settings.account || {};
+    document.getElementById('accountNameInput').value = acct.accountName || 'Primary Household Bank';
+    document.getElementById('openingBalanceInput').value = acct.openingBalance ?? 0;
+    document.getElementById('cashInHandInput').value = acct.cashInHand ?? 0;
+    document.getElementById('reservePercentInput').value = acct.emergencyReservePercent ?? 20;
+
     document.getElementById('currencySelect').value = state.settings.currency || '₹';
     document.getElementById('dailyBudgetInput').value = state.settings.budgets.daily || 0;
     document.getElementById('weeklyBudgetInput').value = state.settings.budgets.weekly || 0;
     document.getElementById('monthlyBudgetInput').value = state.settings.budgets.monthly || 0;
     document.getElementById('groceryBudgetInput').value = state.settings.budgets.grocery || 0;
+
+    document.getElementById('securityFeedback').textContent = '';
+    detectBiometricSupport();
+    syncSecurityUi();
     document.getElementById('settingsModal').classList.remove('hidden');
   }
 
@@ -1052,8 +1184,127 @@
     });
 
     document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('editAccountBalanceBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('sidebarLockBtn').addEventListener('click', lockWorkspaceNow);
+    document.getElementById('headerLockBtn').addEventListener('click', lockWorkspaceNow);
+    document.getElementById('lockNowModalBtn').addEventListener('click', lockWorkspaceNow);
     document.getElementById('closeSettingsModalBtn').addEventListener('click', closeSettingsModal);
     document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettingsModal);
+
+    // Security PIN setup
+    document.getElementById('savePinBtn').addEventListener('click', async () => {
+      const pin = document.getElementById('newPinInput').value.trim();
+      const feedback = document.getElementById('securityFeedback');
+      try {
+        const res = await apiRequest('/api/security/pin', {
+          method: 'POST',
+          body: JSON.stringify({ pin })
+        });
+        state.settings = res.settings;
+        sessionStorage.setItem('hl-unlocked', 'true');
+        document.getElementById('newPinInput').value = '';
+        feedback.textContent = 'Security PIN saved and app lock enabled.';
+        syncSecurityUi();
+        showToast('Security PIN enabled');
+      } catch (err) {
+        feedback.textContent = err.message;
+      }
+    });
+
+    // Fingerprint / WebAuthn platform enrollment
+    document.getElementById('enableFingerprintBtn').addEventListener('click', async () => {
+      const feedback = document.getElementById('securityFeedback');
+      try {
+        if (!window.PublicKeyCredential) {
+          throw new Error('WebAuthn fingerprint is not supported in this browser. Set a Security PIN instead.');
+        }
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'HomeLedger', id: window.location.hostname },
+            user: {
+              id: userId,
+              name: 'homeledger-owner',
+              displayName: 'HomeLedger Owner'
+            },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: {
+              authenticatorAttachment: 'platform',
+              userVerification: 'required'
+            },
+            timeout: 60000
+          }
+        });
+        const credentialId = base64UrlEncode(cred.rawId);
+        const res = await apiRequest('/api/security/fingerprint', {
+          method: 'POST',
+          body: JSON.stringify({ credentialId })
+        });
+        state.settings = res.settings;
+        sessionStorage.setItem('hl-unlocked', 'true');
+        feedback.textContent = 'Fingerprint / Biometric lock registered successfully.';
+        syncSecurityUi();
+        showToast('Fingerprint lock enabled');
+      } catch (err) {
+        feedback.textContent = err.message || 'Fingerprint enrollment cancelled or unavailable on this device. You can use a Security PIN.';
+      }
+    });
+
+    document.getElementById('disableSecurityBtn').addEventListener('click', async () => {
+      const res = await apiRequest('/api/security/disable', { method: 'POST' });
+      state.settings = res.settings;
+      sessionStorage.removeItem('hl-unlocked');
+      document.getElementById('securityFeedback').textContent = 'Security lock disabled.';
+      syncSecurityUi();
+      showToast('Security lock disabled');
+    });
+
+    // Unlock via Fingerprint
+    document.getElementById('unlockFingerprintBtn').addEventListener('click', async () => {
+      const errBox = document.getElementById('lockErrorBox');
+      errBox.classList.add('hidden');
+      try {
+        const credId = state.settings.security?.webauthnCredentialId;
+        if (!credId) throw new Error('No registered fingerprint found.');
+        await navigator.credentials.get({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            allowCredentials: [{ type: 'public-key', id: base64UrlDecode(credId) }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        sessionStorage.setItem('hl-unlocked', 'true');
+        syncSecurityUi();
+        showToast('Unlocked with fingerprint');
+      } catch (err) {
+        errBox.textContent = err.message || 'Fingerprint check failed. Try PIN unlock.';
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    // Unlock via PIN
+    document.getElementById('unlockPinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('lockErrorBox');
+      errBox.classList.add('hidden');
+      const pin = document.getElementById('unlockPinInput').value.trim();
+      try {
+        await apiRequest('/api/security/verify-pin', {
+          method: 'POST',
+          body: JSON.stringify({ pin })
+        });
+        document.getElementById('unlockPinInput').value = '';
+        sessionStorage.setItem('hl-unlocked', 'true');
+        syncSecurityUi();
+        showToast('Workspace unlocked');
+      } catch (err) {
+        errBox.textContent = err.message || 'Incorrect PIN.';
+        errBox.classList.remove('hidden');
+      }
+    });
 
     // Grocery itemizer toggle & presets
     document.getElementById('itemizeToggle').addEventListener('change', (e) => {
@@ -1180,6 +1431,12 @@
         method: 'PUT',
         body: JSON.stringify({
           currency: document.getElementById('currencySelect').value,
+          account: {
+            accountName: document.getElementById('accountNameInput').value.trim(),
+            openingBalance: Number(document.getElementById('openingBalanceInput').value) || 0,
+            cashInHand: Number(document.getElementById('cashInHandInput').value) || 0,
+            emergencyReservePercent: Number(document.getElementById('reservePercentInput').value) || 0
+          },
           budgets: {
             daily: Number(document.getElementById('dailyBudgetInput').value) || 0,
             weekly: Number(document.getElementById('weeklyBudgetInput').value) || 0,
@@ -1189,7 +1446,7 @@
         })
       });
       closeSettingsModal();
-      showToast('Budgets updated');
+      showToast('Account & budgets updated');
       await loadDashboard();
     });
 

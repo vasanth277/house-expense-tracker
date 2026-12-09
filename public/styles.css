@@ -239,6 +239,27 @@ body {
   line-height: 1.45;
 }
 
+.sidebar-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  width: 100%;
+  border: 1px solid rgba(200, 239, 121, 0.25);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fbf6;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-lock-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .mobile-header,
 .bottom-nav {
   display: none;
@@ -1377,6 +1398,213 @@ body {
   font-weight: 600;
   box-shadow: 0 10px 28px rgba(9, 44, 38, 0.3);
   z-index: 200;
+}
+
+/* ---------- Account & Spend Plan Panel ---------- */
+.spend-plan-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spend-plan-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.spend-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.spend-metric-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spend-metric-primary {
+  background: #f0f7f4;
+  border-color: #a7d7c5;
+}
+
+.spend-metric-safe {
+  background: linear-gradient(180deg, #ecfdf5 0%, #f0fdfa 100%);
+  border-color: #6ee7b7;
+}
+
+.spend-metric-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.spend-metric-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--forest-900);
+  font-variant-numeric: tabular-nums;
+}
+
+.spend-metric-sub {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+}
+
+.spend-alloc-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spend-alloc-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spend-alloc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-section-title {
+  margin: 14px 0 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--forest-700);
+}
+
+.settings-section-title:first-child {
+  margin-top: 0;
+}
+
+/* ---------- Security & Fingerprint Lock ---------- */
+.security-box {
+  margin-top: 16px;
+  border: 1px solid #a7d7c5;
+  background: #f3faf6;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.security-box-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.security-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pin-setup-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.pin-setup-row input,
+.unlock-pin-form input {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  background: #ffffff;
+}
+
+.security-btn-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.biometric-lock-page {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(200, 239, 121, 0.14), transparent 45%),
+    linear-gradient(180deg, #092c26 0%, #0d322b 65%, #08231e 100%);
+}
+
+.biometric-lock-card {
+  width: 100%;
+  max-width: 400px;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.biometric-lock-card h2 {
+  margin: 0;
+  color: var(--forest-900);
+  font-size: 1.3rem;
+}
+
+.loading-mark {
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #e6c86e 0%, #c8ef79 100%);
+  color: #092c26;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.biometric-unlock-btn {
+  width: 100%;
+  padding: 11px 16px;
+}
+
+.unlock-pin-form {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 1120px) {
+  .spend-plan-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 1320px) {

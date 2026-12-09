@@ -163,6 +163,49 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     assert.equal(res.status, 200);
     const restored = await res.json();
     assert.equal(restored.count, 3);
+
+    // 10. Account settings & PIN/Fingerprint security lifecycle (never leak pinHash/pinSalt)
+    res = await fetch(`${ctx.baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        account: { accountName: 'Joint Bank', openingBalance: 30000, cashInHand: 4000, emergencyReservePercent: 25 }
+      })
+    });
+    assert.equal(res.status, 200);
+    const acctSettings = (await res.json()).settings;
+    assert.equal(acctSettings.account.accountName, 'Joint Bank');
+    assert.equal(acctSettings.account.openingBalance, 30000);
+    assert.equal(acctSettings.security.pinHash, undefined);
+
+    res = await fetch(`${ctx.baseUrl}/api/security/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: '4321' })
+    });
+    assert.equal(res.status, 200);
+    const pinData = (await res.json()).settings;
+    assert.equal(pinData.security.lockEnabled, true);
+    assert.equal(pinData.security.hasPin, true);
+    assert.equal(pinData.security.pinHash, undefined);
+
+    res = await fetch(`${ctx.baseUrl}/api/security/verify-pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: '0000' })
+    });
+    assert.equal(res.status, 401);
+
+    res = await fetch(`${ctx.baseUrl}/api/security/verify-pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: '4321' })
+    });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${ctx.baseUrl}/api/security/disable`, { method: 'POST' });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).settings.security.lockEnabled, false);
   } finally {
     await ctx.cleanup();
   }

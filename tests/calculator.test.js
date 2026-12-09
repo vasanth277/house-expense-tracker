@@ -9,6 +9,7 @@ const {
   validateExpenseInput,
   filterExpenses,
   summarizeExpenses,
+  buildSpendPlan,
   expensesToCsv
 } = require('../lib/calculator');
 
@@ -169,4 +170,29 @@ test('summarizeExpenses and filterExpenses separate salary income and insurance 
 
   const monthlyExpensesOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09' });
   assert.equal(monthlyExpensesOnly.length, 2);
+});
+
+test('buildSpendPlan computes available balance, reserves, safe-to-spend, and daily allowance', () => {
+  const entries = [
+    { id: 'sal1', type: 'income', category: 'salary', title: 'Salary', date: '2026-12-01', amount: 50000, status: 'paid' },
+    { id: 'exp1', type: 'expense', category: 'housing', title: 'Rent', date: '2026-12-02', amount: 15000, status: 'paid' },
+    { id: 'fut1', type: 'expense', category: 'utilities', title: 'Next Bill', date: '2026-12-20', amount: 5000, status: 'planned' }
+  ];
+  const summary = summarizeExpenses(entries, '2026-12-09', {});
+  const plan = buildSpendPlan(summary, {
+    accountName: 'Home Bank',
+    openingBalance: 10000,
+    cashInHand: 2000,
+    emergencyReservePercent: 20
+  });
+
+  // Bank = 10000 + (50000 - 15000) = 45000; Cash = 2000 -> totalAvailable = 47000
+  assert.equal(plan.bankBalance, 45000);
+  assert.equal(plan.totalAvailable, 47000);
+  assert.equal(plan.futureReserved, 5000);
+  // 20% of 47000 = 9400 -> safeToSpend = 47000 - 5000 - 9400 = 32600
+  assert.equal(plan.emergencyReserve, 9400);
+  assert.equal(plan.safeToSpend, 32600);
+  assert.equal(plan.allocations.length, 4);
+  assert.equal(plan.status, 'healthy');
 });

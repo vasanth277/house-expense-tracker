@@ -34,6 +34,10 @@
           <span class="nav-icon" aria-hidden="true">⌂</span>
           <span data-i18n="navOverview">Overview</span>
         </button>
+        <button type="button" class="nav-link" data-nav="account">
+          <span class="nav-icon" aria-hidden="true">🏦</span>
+          <span data-i18n="navAccount">Account &amp; Spend Plan</span>
+        </button>
         <button type="button" class="nav-link" data-nav="groceries">
           <span class="nav-icon" aria-hidden="true">🛒</span>
           <span data-i18n="navGroceries">Groceries &amp; Daily</span>
@@ -69,6 +73,10 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span data-i18n="serverOnline">Local Data Active</span>
         </div>
+        <button type="button" class="sidebar-lock-btn hidden" id="sidebarLockBtn">
+          <span>🔒</span>
+          <span data-i18n="lockAppBtn">Lock Workspace</span>
+        </button>
         <div class="sidebar-note" data-i18n="sidebarNote">
           Salary, groceries, bills, insurance &amp; receipts in one place.
         </div>
@@ -120,7 +128,8 @@
             <button type="button" class="btn btn-income" id="openSalaryBtn" data-i18n="addSalary">+ Add Salary</button>
             <button type="button" class="btn btn-secondary" id="openGroceryBtn" data-i18n="groceryBill">+ Grocery Bill</button>
             <button type="button" class="btn btn-primary" id="openExpenseBtn" data-i18n="addExpense">+ Add Expense</button>
-            <button type="button" class="btn btn-ghost" id="openSettingsBtn" data-i18n="budgetsBtn">Budgets &amp; Backup</button>
+            <button type="button" class="btn btn-ghost" id="openSettingsBtn" data-i18n="budgetsBtn">Account, Budgets &amp; Lock</button>
+            <button type="button" class="btn btn-ghost hidden" id="headerLockBtn" title="Lock Workspace">🔒 Lock</button>
             <a class="btn btn-ghost" id="exportCsvLink" href="/api/export.csv" data-i18n="exportCsv">Export CSV</a>
           </div>
         </div>
@@ -211,6 +220,53 @@
           </div>
           <div class="kpi-foot" id="futureFoot">Next 30 days: ₹0</div>
         </article>
+      </section>
+
+      <!-- Account Available Balance & Smart Spend Plan -->
+      <section class="panel spend-plan-panel" id="spendPlanSection" aria-label="Account Balance and Spend Plan">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title" data-i18n="spendPlanTitle">Available Account Balance &amp; Smart Spend Plan</h2>
+            <p class="panel-subtitle" id="spendPlanSubtitle">Calculated from your account opening balance + salary/income − paid expenses</p>
+          </div>
+          <div class="spend-plan-actions">
+            <span class="kpi-pill pill-emerald" id="spendPlanStatusPill">Comfortable Cushion</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="editAccountBalanceBtn">Edit Account &amp; Security</button>
+          </div>
+        </div>
+
+        <div class="spend-plan-grid">
+          <div class="spend-metrics-grid">
+            <div class="spend-metric-card spend-metric-primary">
+              <span class="spend-metric-label">Total Available in Account</span>
+              <strong class="spend-metric-value" id="spTotalAvailable">₹0.00</strong>
+              <span class="spend-metric-sub" id="spBankCashSplit">Bank ₹0.00 + Cash ₹0.00</span>
+            </div>
+            <div class="spend-metric-card">
+              <span class="spend-metric-label">Reserved for Future Bills</span>
+              <strong class="spend-metric-value" id="spFutureReserved">₹0.00</strong>
+              <span class="spend-metric-sub">Upcoming bills, trips &amp; insurance</span>
+            </div>
+            <div class="spend-metric-card">
+              <span class="spend-metric-label" id="spEmergencyLabel">Emergency Buffer (20%)</span>
+              <strong class="spend-metric-value" id="spEmergencyReserve">₹0.00</strong>
+              <span class="spend-metric-sub">Keep untouched for safety</span>
+            </div>
+            <div class="spend-metric-card spend-metric-safe">
+              <span class="spend-metric-label">Safe-to-Spend Remainder</span>
+              <strong class="spend-metric-value" id="spSafeToSpend">₹0.00</strong>
+              <span class="spend-metric-sub" id="spDailyWeeklyAllow">Safe: ₹0/day · ₹0/week</span>
+            </div>
+          </div>
+
+          <div class="spend-alloc-box">
+            <div class="spend-alloc-head">
+              <strong>Recommended Spending Plan for Safe Balance</strong>
+              <span class="panel-subtitle" id="spDaysLeftNote">Across remaining days this month</span>
+            </div>
+            <div id="spendAllocList" class="spend-alloc-list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- Quick Small Expenses, Current Bill, Insurance & AI Entry Strip -->
@@ -326,12 +382,12 @@
               </div>
             </div>
             <div class="ai-prompt-chips">
+              <button type="button" class="chip" data-ai-prompt="How should I spend my available account balance?">Spend plan?</button>
               <button type="button" class="chip" data-ai-prompt="What is my salary and net balance?">Salary &amp; net?</button>
               <button type="button" class="chip" data-ai-prompt="How much did I pay for insurance?">Insurance?</button>
               <button type="button" class="chip" data-ai-prompt="How much did I spend on small expenses?">Small expenses?</button>
               <button type="button" class="chip" data-ai-prompt="What is my current bill and utilities total?">Current bill?</button>
               <button type="button" class="chip" data-ai-prompt="What are my future planned expenses?">Future plans?</button>
-              <button type="button" class="chip" data-ai-prompt="How can I save money this month?">Savings tips</button>
             </div>
             <form id="aiChatForm" class="ai-chat-form">
               <input type="text" id="aiChatInput" placeholder="Ask AI anything about salary, insurance, or expenses..." />
@@ -550,18 +606,42 @@
     </div>
   </div>
 
-  <!-- Budgets, Backup & Preferences Modal -->
+  <!-- Budgets, Account, Security & Backup Modal -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="modal">
+    <div class="modal modal-lg">
       <div class="modal-header">
         <div>
-          <h3 id="settingsModalTitle">Budgets, Backup &amp; Preferences</h3>
-          <p class="panel-subtitle">Set targets, download verified backups, or restore data</p>
+          <h3 id="settingsModalTitle">Account, Budgets, Security &amp; Backup</h3>
+          <p class="panel-subtitle">Set available account balance, budgets, fingerprint/PIN security lock, or backups</p>
         </div>
         <button type="button" class="btn btn-icon" id="closeSettingsModalBtn" aria-label="Close modal">&times;</button>
       </div>
 
       <form id="settingsForm" class="modal-body">
+        <div class="settings-section-title">Account Balance &amp; Spend Plan Settings</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="accountNameInput">Account Name</label>
+            <input type="text" id="accountNameInput" placeholder="Primary Household Bank" />
+          </div>
+
+          <div class="form-field">
+            <label for="openingBalanceInput">Base / Opening Bank Balance (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="openingBalanceInput" step="0.01" />
+          </div>
+
+          <div class="form-field">
+            <label for="cashInHandInput">Cash in Hand (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="cashInHandInput" min="0" step="0.01" />
+          </div>
+
+          <div class="form-field">
+            <label for="reservePercentInput">Emergency Reserve (%)</label>
+            <input type="number" id="reservePercentInput" min="0" max="80" step="1" />
+          </div>
+        </div>
+
+        <div class="settings-section-title">Currency &amp; Expense Budgets</div>
         <div class="form-grid">
           <div class="form-field span-2">
             <label for="currencySelect">Currency Symbol</label>
@@ -595,6 +675,29 @@
           </div>
         </div>
 
+        <div class="security-box">
+          <div class="security-box-head">
+            <div>
+              <strong>🔒 Security &amp; Fingerprint Lock</strong>
+              <p class="panel-subtitle" id="securityStatusText">App lock is currently disabled.</p>
+            </div>
+            <span class="kpi-pill" id="biometricSupportBadge">Checking biometric...</span>
+          </div>
+
+          <div class="security-controls">
+            <div class="pin-setup-row">
+              <input type="password" inputmode="numeric" maxlength="6" id="newPinInput" placeholder="Set 4–6 digit Security PIN" aria-label="Security PIN" />
+              <button type="button" class="btn btn-secondary btn-sm" id="savePinBtn">Enable PIN Lock</button>
+            </div>
+            <div class="security-btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="enableFingerprintBtn">Register Fingerprint / Biometric</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="lockNowModalBtn">Lock App Now</button>
+              <button type="button" class="btn btn-danger btn-sm hidden" id="disableSecurityBtn">Disable Lock</button>
+            </div>
+            <div class="panel-subtitle" id="securityFeedback"></div>
+          </div>
+        </div>
+
         <div class="danger-zone">
           <div>
             <strong>Backup, Restore &amp; Data Management</strong>
@@ -613,8 +716,25 @@
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="cancelSettingsBtn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Budgets</button>
+          <button type="submit" class="btn btn-primary">Save Account &amp; Budgets</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sri Vinayaga Finance Style Fingerprint & PIN Lock Screen -->
+  <div class="biometric-lock-page hidden" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockScreenTitle">
+    <div class="biometric-lock-card">
+      <div class="loading-mark">₹</div>
+      <h2 id="lockScreenTitle">HomeLedger Security Lock</h2>
+      <p class="panel-subtitle">Verify your fingerprint or security PIN to open your household finance workspace.</p>
+      <div class="form-error hidden" id="lockErrorBox"></div>
+      <button type="button" class="btn btn-primary biometric-unlock-btn hidden" id="unlockFingerprintBtn">
+        Unlock with Fingerprint
+      </button>
+      <form id="unlockPinForm" class="unlock-pin-form">
+        <input type="password" inputmode="numeric" maxlength="6" id="unlockPinInput" placeholder="Enter 4–6 digit PIN" aria-label="Enter security PIN" />
+        <button type="submit" class="btn btn-secondary">Unlock with PIN</button>
       </form>
     </div>
   </div>

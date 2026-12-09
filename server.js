@@ -10,6 +10,7 @@ const {
   todayDateString,
   filterExpenses,
   summarizeExpenses,
+  buildSpendPlan,
   expensesToCsv
 } = require('./lib/calculator');
 const { ExpenseStore } = require('./lib/storage');
@@ -95,14 +96,16 @@ function createAppServer(options = {}) {
 
         const { expenses, settings } = store.getAll();
         const summary = summarizeExpenses(expenses, refDate, settings.budgets);
+        const spendPlan = buildSpendPlan(summary, settings.account);
         const filtered = filterExpenses(expenses, { period, date: refDate, category, search });
-        const insights = generateSmartInsights(expenses, summary, settings.currency);
+        const insights = generateSmartInsights(expenses, summary, settings.currency, spendPlan);
 
         return sendJson(res, 200, {
           categories: CATEGORIES,
           incomeCategories: INCOME_CATEGORIES,
           settings,
           summary,
+          spendPlan,
           insights,
           expenses: filtered
         });
@@ -177,7 +180,8 @@ function createAppServer(options = {}) {
         const refDate = body.date || todayDateString();
         const { expenses, settings } = store.getAll();
         const summary = summarizeExpenses(expenses, refDate, settings.budgets);
-        const result = await assistWithExpenses(body.question || '', expenses, summary, settings);
+        const spendPlan = buildSpendPlan(summary, settings.account);
+        const result = await assistWithExpenses(body.question || '', expenses, summary, settings, spendPlan);
         return sendJson(res, 200, result);
       }
 
@@ -188,6 +192,42 @@ function createAppServer(options = {}) {
       if (pathname === '/api/settings' && method === 'PUT') {
         const body = await readRequestBody(req);
         const updated = store.updateSettings(body);
+        return sendJson(res, 200, { settings: updated });
+      }
+
+      if (pathname === '/api/security/pin' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const updated = store.setSecurityPin(body.pin);
+        return sendJson(res, 200, { settings: updated });
+      }
+
+      if (pathname === '/api/security/verify-pin' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const valid = store.verifySecurityPin(body.pin);
+        if (!valid) {
+          return sendJson(res, 401, { ok: false, error: 'Incorrect security PIN.' });
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
+      if (pathname === '/api/security/fingerprint' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const credentialId = String(body.credentialId || '').trim();
+        if (!credentialId) {
+          return sendJson(res, 400, { error: 'Credential ID is required.' });
+        }
+        const updated = store.updateSettings({
+          security: {
+            lockEnabled: true,
+            fingerprintEnabled: true,
+            webauthnCredentialId: credentialId.slice(0, 512)
+          }
+        });
+        return sendJson(res, 200, { settings: updated });
+      }
+
+      if (pathname === '/api/security/disable' && method === 'POST') {
+        const updated = store.disableSecurityLock();
         return sendJson(res, 200, { settings: updated });
       }
 

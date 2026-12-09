@@ -7,6 +7,7 @@
       selectLanguage: 'Select language',
       workspace: 'WORKSPACE',
       navOverview: 'Overview',
+      navAccount: 'Account & Spend Plan',
       navGroceries: 'Groceries & Daily',
       navBills: 'Bills, Insurance & Travel',
       navSalary: 'Salary & Income',
@@ -45,13 +46,16 @@
       tabIncome: 'Salary & Income',
       tabFuture: 'Future Planned',
       tabAll: 'All Entries',
-      ledgerTitle: 'Transaction Ledger'
+      ledgerTitle: 'Transaction Ledger',
+      spendPlanTitle: 'Available Account Balance & Smart Spend Plan',
+      lockAppBtn: 'Lock Workspace'
     },
     ta: {
       brandCaption: 'குடும்ப நிதி மேலாண்மை',
       selectLanguage: 'மொழியைத் தேர்ந்தெடுக்கவும்',
       workspace: 'பணியிடம்',
       navOverview: 'முகப்பு',
+      navAccount: 'கணக்கு & செலவு திட்டம்',
       navGroceries: 'மளிகை & தினசரி',
       navBills: 'மின் கட்டணம், காப்பீடு & பயணம்',
       navSalary: 'சம்பளம் & வருமானம்',
@@ -90,7 +94,9 @@
       tabIncome: 'சம்பளம் & வருமானம்',
       tabFuture: 'எதிர்கால திட்டம்',
       tabAll: 'அனைத்து பதிவுகள்',
-      ledgerTitle: 'வரவு செலவு பட்டியல்'
+      ledgerTitle: 'வரவு செலவு பட்டியல்',
+      spendPlanTitle: 'கணக்கு இருப்பு & ஸ்மார்ட் செலவு திட்டம்',
+      lockAppBtn: 'பூட்டுக (Lock)'
     }
   };
 
