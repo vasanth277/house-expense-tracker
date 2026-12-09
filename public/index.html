@@ -3,127 +3,209 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HomeLedger — Salary, House Expense, Insurance &amp; AI Planner</title>
+  <meta name="theme-color" content="#092c26" />
+  <title>HomeLedger — Household Finance, Grocery, Salary, Insurance &amp; AI</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
+    <!-- Deep Forest Sidebar (Sri Vinayaga Finance Style) -->
+    <aside class="sidebar">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 10.5 12 3l9 7.5" />
-            <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-            <path d="M9 21v-6h6v6" />
-          </svg>
-        </div>
-        <div>
-          <h1>HomeLedger</h1>
-          <p class="subtitle">Salary, House Expense, Insurance, Grocery &amp; AI Planner</p>
-        </div>
+        <span class="brand-mark" aria-hidden="true">₹</span>
+        <span class="brand-copy">
+          <span class="brand-name">HomeLedger</span>
+          <span class="brand-caption" data-i18n="brandCaption">HOUSEHOLD FINANCE WORKSPACE</span>
+        </span>
       </div>
 
-      <div class="topbar-controls">
-        <div class="date-nav" aria-label="Reference date navigation">
-          <button type="button" class="btn btn-icon" id="prevPeriodBtn" title="Previous period">&lsaquo;</button>
-          <input type="date" id="referenceDateInput" aria-label="Reference date" />
-          <button type="button" class="btn btn-icon" id="nextPeriodBtn" title="Next period">&rsaquo;</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="todayBtn">Today</button>
-        </div>
+      <label class="language-switcher">
+        <span data-i18n="selectLanguage">Select language</span>
+        <select id="languageSelect" aria-label="Select language">
+          <option value="en">English</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+      </label>
 
-        <button type="button" class="btn btn-income" id="openSalaryBtn">
-          + Add Salary
+      <div class="nav-caption" data-i18n="workspace">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <button type="button" class="nav-link active" data-nav="overview">
+          <span class="nav-icon" aria-hidden="true">⌂</span>
+          <span data-i18n="navOverview">Overview</span>
         </button>
-        <button type="button" class="btn btn-secondary" id="openGroceryBtn">
-          + Grocery Bill
+        <button type="button" class="nav-link" data-nav="groceries">
+          <span class="nav-icon" aria-hidden="true">🛒</span>
+          <span data-i18n="navGroceries">Groceries &amp; Daily</span>
         </button>
-        <button type="button" class="btn btn-primary" id="openExpenseBtn">
-          + Add Expense
+        <button type="button" class="nav-link" data-nav="bills">
+          <span class="nav-icon" aria-hidden="true">⚡</span>
+          <span data-i18n="navBills">Bills, Insurance &amp; Travel</span>
         </button>
-        <button type="button" class="btn btn-ghost" id="openSettingsBtn" title="Budgets &amp; Currency">
-          Budgets
+        <button type="button" class="nav-link" data-nav="income">
+          <span class="nav-icon" aria-hidden="true">₹</span>
+          <span data-i18n="navSalary">Salary &amp; Income</span>
         </button>
-        <a class="btn btn-ghost" id="exportCsvLink" href="/api/export.csv">
-          Export CSV
-        </a>
+        <button type="button" class="nav-link" data-nav="future">
+          <span class="nav-icon" aria-hidden="true">◷</span>
+          <span data-i18n="navFuture">Future Planned</span>
+        </button>
+        <button type="button" class="nav-link" data-nav="reports">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span data-i18n="navReports">Reports &amp; Charts</span>
+        </button>
+        <button type="button" class="nav-link" data-nav="ai">
+          <span class="nav-icon" aria-hidden="true">✦</span>
+          <span data-i18n="navAi">AI Helper</span>
+        </button>
+        <button type="button" class="nav-link" data-nav="settings">
+          <span class="nav-icon" aria-hidden="true">⚙</span>
+          <span data-i18n="navSettings">Settings &amp; Backup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="server-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span data-i18n="serverOnline">Local Data Active</span>
+        </div>
+        <div class="sidebar-note" data-i18n="sidebarNote">
+          Salary, groceries, bills, insurance &amp; receipts in one place.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Header -->
+    <header class="mobile-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">₹</span>
+        <span class="brand-copy">
+          <span class="brand-name">HomeLedger</span>
+          <span class="brand-caption" data-i18n="brandCaption">HOUSEHOLD FINANCE WORKSPACE</span>
+        </span>
+      </div>
+      <div class="mobile-header-actions">
+        <select id="mobileLanguageSelect" class="mobile-lang-select" aria-label="Select language">
+          <option value="en">EN</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+        <div class="server-status compact">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Live</span>
+        </div>
       </div>
     </header>
 
-    <main class="main-content">
-      <!-- KPI Summary Cards (6 cards in 3x2 grid) -->
-      <section class="kpi-grid" aria-label="Financial summaries">
-        <article class="kpi-card kpi-card-salary" id="kpiSalary">
+    <!-- Main Workspace Content -->
+    <main class="content">
+      <header class="page-heading">
+        <div>
+          <div class="eyebrow" data-i18n="eyebrow">HOMELEDGER · HOUSEHOLD FINANCE WORKSPACE</div>
+          <h1 class="page-title" data-i18n="pageTitle">Household Finance Overview</h1>
+          <p class="page-subtitle" data-i18n="pageSubtitle">
+            Track daily, weekly &amp; monthly expenses, itemized groceries, salary, current bills, insurance, travel, and future plans.
+          </p>
+        </div>
+
+        <div class="heading-controls">
+          <div class="date-chip" aria-label="Reference date navigation">
+            <span class="date-chip-icon" aria-hidden="true">📅</span>
+            <button type="button" class="btn btn-icon" id="prevPeriodBtn" title="Previous period">&lsaquo;</button>
+            <input type="date" id="referenceDateInput" aria-label="Reference date" />
+            <button type="button" class="btn btn-icon" id="nextPeriodBtn" title="Next period">&rsaquo;</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="todayBtn">Today</button>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" class="btn btn-income" id="openSalaryBtn" data-i18n="addSalary">+ Add Salary</button>
+            <button type="button" class="btn btn-secondary" id="openGroceryBtn" data-i18n="groceryBill">+ Grocery Bill</button>
+            <button type="button" class="btn btn-primary" id="openExpenseBtn" data-i18n="addExpense">+ Add Expense</button>
+            <button type="button" class="btn btn-ghost" id="openSettingsBtn" data-i18n="budgetsBtn">Budgets &amp; Backup</button>
+            <a class="btn btn-ghost" id="exportCsvLink" href="/api/export.csv" data-i18n="exportCsv">Export CSV</a>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Filter Banner (shown when focused via sidebar section) -->
+      <div class="workspace-banner hidden" id="workspaceBanner">
+        <span id="workspaceBannerText">Showing filtered workspace view</span>
+        <button type="button" class="btn btn-ghost btn-xs" id="resetWorkspaceBtn">Show Full Overview</button>
+      </div>
+
+      <!-- KPI Stat Cards (6 cards in Sri Vinayaga Finance card style) -->
+      <section class="stat-grid" aria-label="Financial summaries">
+        <article class="stat-card stat-card-salary" id="kpiSalary">
           <div class="kpi-head">
-            <span class="kpi-label">Monthly Salary &amp; Net</span>
+            <span class="stat-label" data-i18n="kpiSalary">Monthly Salary &amp; Net</span>
             <span class="kpi-pill pill-emerald" id="savingsRateLabel">0% saved</span>
           </div>
-          <div class="kpi-value" id="salaryTotalValue">₹0</div>
-          <div class="kpi-meta" id="salaryMeta">Net left: ₹0</div>
+          <div class="stat-value" id="salaryTotalValue">₹0</div>
+          <div class="stat-hint" id="salaryMeta">Net left: ₹0</div>
           <div class="progress-track">
             <div class="progress-fill fill-emerald" id="salaryProgressFill"></div>
           </div>
           <div class="kpi-foot" id="salaryFoot">Insurance: ₹0 · SIP: ₹0</div>
         </article>
 
-        <article class="kpi-card" id="kpiDaily">
+        <article class="stat-card" id="kpiDaily">
           <div class="kpi-head">
-            <span class="kpi-label">Daily Expense</span>
+            <span class="stat-label" data-i18n="kpiDaily">Daily Expense</span>
             <span class="kpi-pill" id="dailyDateLabel">—</span>
           </div>
-          <div class="kpi-value" id="dailyTotalValue">₹0</div>
-          <div class="kpi-meta" id="dailyMeta">0 entries</div>
+          <div class="stat-value" id="dailyTotalValue">₹0</div>
+          <div class="stat-hint" id="dailyMeta">0 entries</div>
           <div class="progress-track">
             <div class="progress-fill" id="dailyProgressFill"></div>
           </div>
           <div class="kpi-foot" id="dailyBudgetFoot">Budget: —</div>
         </article>
 
-        <article class="kpi-card" id="kpiWeekly">
+        <article class="stat-card" id="kpiWeekly">
           <div class="kpi-head">
-            <span class="kpi-label">Weekly Expense</span>
+            <span class="stat-label" data-i18n="kpiWeekly">Weekly Expense</span>
             <span class="kpi-pill" id="weeklyRangeLabel">—</span>
           </div>
-          <div class="kpi-value" id="weeklyTotalValue">₹0</div>
-          <div class="kpi-meta" id="weeklyMeta">Avg ₹0 / day</div>
+          <div class="stat-value" id="weeklyTotalValue">₹0</div>
+          <div class="stat-hint" id="weeklyMeta">Avg ₹0 / day</div>
           <div class="progress-track">
             <div class="progress-fill" id="weeklyProgressFill"></div>
           </div>
           <div class="kpi-foot" id="weeklyBudgetFoot">Budget: —</div>
         </article>
 
-        <article class="kpi-card" id="kpiMonthly">
+        <article class="stat-card" id="kpiMonthly">
           <div class="kpi-head">
-            <span class="kpi-label">Monthly Expense</span>
+            <span class="stat-label" data-i18n="kpiMonthly">Monthly Expense</span>
             <span class="kpi-pill" id="monthlyLabel">—</span>
           </div>
-          <div class="kpi-value" id="monthlyTotalValue">₹0</div>
-          <div class="kpi-meta" id="monthlyMeta">Projected: ₹0</div>
+          <div class="stat-value" id="monthlyTotalValue">₹0</div>
+          <div class="stat-hint" id="monthlyMeta">Projected: ₹0</div>
           <div class="progress-track">
             <div class="progress-fill" id="monthlyProgressFill"></div>
           </div>
           <div class="kpi-foot" id="monthlyBudgetFoot">Budget: —</div>
         </article>
 
-        <article class="kpi-card kpi-card-grocery" id="kpiGrocery">
+        <article class="stat-card stat-card-grocery" id="kpiGrocery">
           <div class="kpi-head">
-            <span class="kpi-label">Monthly Groceries</span>
+            <span class="stat-label" data-i18n="kpiGrocery">Monthly Groceries</span>
             <span class="kpi-pill pill-emerald" id="groceryShareLabel">0% of month</span>
           </div>
-          <div class="kpi-value" id="groceryTotalValue">₹0</div>
-          <div class="kpi-meta" id="groceryMeta">Non-grocery: ₹0</div>
+          <div class="stat-value" id="groceryTotalValue">₹0</div>
+          <div class="stat-hint" id="groceryMeta">Non-grocery: ₹0</div>
           <div class="progress-track">
             <div class="progress-fill fill-emerald" id="groceryProgressFill"></div>
           </div>
           <div class="kpi-foot" id="groceryBudgetFoot">Grocery budget: —</div>
         </article>
 
-        <article class="kpi-card kpi-card-future" id="kpiFuture">
+        <article class="stat-card stat-card-future" id="kpiFuture">
           <div class="kpi-head">
-            <span class="kpi-label">Future Planned</span>
+            <span class="stat-label" data-i18n="kpiFuture">Future Planned</span>
             <span class="kpi-pill pill-teal" id="futureCountLabel">0 planned</span>
           </div>
-          <div class="kpi-value" id="futureTotalValue">₹0</div>
-          <div class="kpi-meta" id="futureMeta">Next 7 days: ₹0</div>
+          <div class="stat-value" id="futureTotalValue">₹0</div>
+          <div class="stat-hint" id="futureMeta">Next 7 days: ₹0</div>
           <div class="progress-track">
             <div class="progress-fill fill-teal" id="futureProgressFill"></div>
           </div>
@@ -132,12 +214,12 @@
       </section>
 
       <!-- Quick Small Expenses, Current Bill, Insurance & AI Entry Strip -->
-      <section class="quick-strip panel" aria-label="Quick entry and AI">
+      <section class="panel quick-strip" id="quickStripSection" aria-label="Quick entry and AI">
         <div class="quick-strip-grid">
           <form id="quickSmallForm" class="quick-box">
             <div class="quick-box-title">
-              <strong>Quick Small Expense, Bill &amp; Insurance</strong>
-              <span class="panel-subtitle">Log small cash items, current bill, insurance, travel, EMI, or salary</span>
+              <strong data-i18n="quickTitle">Quick Small Expense, Bill &amp; Insurance</strong>
+              <span class="panel-subtitle" data-i18n="quickSubtitle">Log small cash items, current bill, insurance, travel, EMI, or salary</span>
             </div>
             <div class="quick-inputs">
               <input type="text" id="quickTitleInput" required placeholder="Item (e.g. Tea, Current Bill, Insurance)" />
@@ -160,14 +242,14 @@
 
           <form id="aiQuickForm" class="quick-box quick-box-ai">
             <div class="quick-box-title">
-              <strong>✨ AI Smart Entry</strong>
+              <strong data-i18n="aiQuickTitle">✨ AI Smart Entry</strong>
               <span class="panel-subtitle">Type naturally: <em>"salary 55000"</em>, <em>"health insurance 1850"</em>, <em>"tea 20 and auto 40"</em></span>
             </div>
             <div class="quick-ai-row">
               <input
                 type="text"
                 id="aiNaturalInput"
-                placeholder='e.g. "health insurance 1850" or "salary 55000"'
+                placeholder='e.g. "health insurance 1850" or "tea 20 and auto 40"'
                 aria-label="AI natural language entry input"
               />
               <button type="submit" class="btn btn-secondary btn-sm">✨ AI Add</button>
@@ -180,12 +262,12 @@
       <!-- Period Tabs -->
       <section class="period-bar">
         <div class="tabs" role="tablist" aria-label="View timeframe">
-          <button type="button" class="tab" data-period="daily" role="tab" aria-selected="false">Daily</button>
-          <button type="button" class="tab active" data-period="weekly" role="tab" aria-selected="true">Weekly</button>
-          <button type="button" class="tab" data-period="monthly" role="tab" aria-selected="false">Monthly</button>
-          <button type="button" class="tab" data-period="income" role="tab" aria-selected="false">Salary &amp; Income</button>
-          <button type="button" class="tab" data-period="future" role="tab" aria-selected="false">Future Planned</button>
-          <button type="button" class="tab" data-period="all" role="tab" aria-selected="false">All Entries</button>
+          <button type="button" class="tab" data-period="daily" role="tab" aria-selected="false" data-i18n="tabDaily">Daily</button>
+          <button type="button" class="tab active" data-period="weekly" role="tab" aria-selected="true" data-i18n="tabWeekly">Weekly</button>
+          <button type="button" class="tab" data-period="monthly" role="tab" aria-selected="false" data-i18n="tabMonthly">Monthly</button>
+          <button type="button" class="tab" data-period="income" role="tab" aria-selected="false" data-i18n="tabIncome">Salary &amp; Income</button>
+          <button type="button" class="tab" data-period="future" role="tab" aria-selected="false" data-i18n="tabFuture">Future Planned</button>
+          <button type="button" class="tab" data-period="all" role="tab" aria-selected="false" data-i18n="tabAll">All Entries</button>
         </div>
 
         <div class="period-summary-strip" id="periodSummaryStrip">
@@ -194,11 +276,11 @@
       </section>
 
       <!-- Analytics Grid (Trend Bar Chart + Interactive Pie Chart & Category Breakdown) -->
-      <section class="analytics-grid">
+      <section class="analytics-grid" id="analyticsSection">
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2 id="chartTitle">Weekly Spending Trend</h2>
+              <h2 class="panel-title" id="chartTitle">Weekly Spending Trend</h2>
               <p class="panel-subtitle" id="chartSubtitle">Daily total vs. grocery spending</p>
             </div>
             <div class="chart-legend">
@@ -212,7 +294,7 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2 id="categoryTitle">Category Pie Chart</h2>
+              <h2 class="panel-title" id="categoryTitle">Category Pie Chart</h2>
               <p class="panel-subtitle" id="categorySubtitle">Share across groceries, bills, insurance, travel &amp; small expenses</p>
             </div>
           </div>
@@ -224,12 +306,12 @@
       </section>
 
       <!-- AI Assistant & Smart Insights Panel -->
-      <section class="panel ai-panel" aria-label="AI Financial Advisor">
+      <section class="panel ai-panel" id="aiSection" aria-label="AI Financial Advisor">
         <div class="ai-panel-grid">
           <div>
             <div class="panel-header">
               <div>
-                <h2>✨ AI Cash-Flow &amp; Expense Insights</h2>
+                <h2 class="panel-title">✨ AI Cash-Flow &amp; Expense Insights</h2>
                 <p class="panel-subtitle">Automated analysis of salary, insurance, bills, small expenses, groceries, travel &amp; future plans</p>
               </div>
             </div>
@@ -239,7 +321,7 @@
           <div class="ai-chat-box">
             <div class="panel-header">
               <div>
-                <h2>Ask HomeLedger AI</h2>
+                <h2 class="panel-title">Ask HomeLedger AI</h2>
                 <p class="panel-subtitle">Ask about salary, net savings, insurance, bills, or type an entry to parse</p>
               </div>
             </div>
@@ -263,10 +345,10 @@
       </section>
 
       <!-- Transactions Ledger -->
-      <section class="panel ledger-panel">
+      <section class="panel ledger-panel" id="ledgerSection">
         <div class="ledger-header">
           <div>
-            <h2>Transaction Ledger</h2>
+            <h2 class="panel-title" data-i18n="ledgerTitle">Transaction Ledger</h2>
             <p class="panel-subtitle" id="ledgerCountLabel">0 entries shown</p>
           </div>
           <div class="ledger-filters">
@@ -308,6 +390,40 @@
         </div>
       </section>
     </main>
+
+    <!-- Floating AI Helper Launcher (Sri Vinayaga Finance style) -->
+    <button type="button" class="floating-ai-btn" id="floatingAiBtn" title="Jump to AI Helper">
+      <span>✦</span>
+      <span>AI Helper</span>
+    </button>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button type="button" class="nav-link active" data-nav="overview">
+        <span class="nav-icon" aria-hidden="true">⌂</span>
+        <span class="nav-label" data-i18n="mobileHome">Home</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="groceries">
+        <span class="nav-icon" aria-hidden="true">🛒</span>
+        <span class="nav-label" data-i18n="mobileGrocery">Grocery</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="bills">
+        <span class="nav-icon" aria-hidden="true">⚡</span>
+        <span class="nav-label" data-i18n="mobileBills">Bills</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="income">
+        <span class="nav-icon" aria-hidden="true">₹</span>
+        <span class="nav-label" data-i18n="mobileSalary">Salary</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="future">
+        <span class="nav-icon" aria-hidden="true">◷</span>
+        <span class="nav-label" data-i18n="mobileFuture">Future</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="settings">
+        <span class="nav-icon" aria-hidden="true">⚙</span>
+        <span class="nav-label" data-i18n="mobileSettings">Settings</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Add/Edit Transaction & Grocery Calculator Modal -->
@@ -434,13 +550,13 @@
     </div>
   </div>
 
-  <!-- Budgets & Settings Modal -->
+  <!-- Budgets, Backup & Preferences Modal -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h3 id="settingsModalTitle">Budgets &amp; Preferences</h3>
-          <p class="panel-subtitle">Set targets for daily, weekly, monthly &amp; grocery spending</p>
+          <h3 id="settingsModalTitle">Budgets, Backup &amp; Preferences</h3>
+          <p class="panel-subtitle">Set targets, download verified backups, or restore data</p>
         </div>
         <button type="button" class="btn btn-icon" id="closeSettingsModalBtn" aria-label="Close modal">&times;</button>
       </div>
@@ -481,12 +597,17 @@
 
         <div class="danger-zone">
           <div>
-            <strong>Data Management</strong>
-            <p class="panel-subtitle">Reset with sample data (Salary, Insurance, Current Bill, Small Expenses, Travel, Future) or clear all.</p>
+            <strong>Backup, Restore &amp; Data Management</strong>
+            <p class="panel-subtitle">Download a verified JSON backup (saved in <code>data/backups</code>), restore from a backup file, or reset sample data.</p>
           </div>
           <div class="danger-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="loadSampleBtn">Load Sample Data</button>
-            <button type="button" class="btn btn-danger btn-sm" id="clearAllBtn">Clear All Entries</button>
+            <a class="btn btn-secondary btn-sm" href="/api/backup">Back up now (.json)</a>
+            <label class="btn btn-ghost btn-sm file-upload-btn">
+              Restore Backup
+              <input type="file" id="restoreBackupInput" accept="application/json,.json" hidden />
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" id="loadSampleBtn">Load Sample Data</button>
+            <button type="button" class="btn btn-danger btn-sm" id="clearAllBtn">Clear All</button>
           </div>
         </div>
 
@@ -500,6 +621,7 @@
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -24,6 +24,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon'
@@ -215,6 +216,24 @@ function createAppServer(options = {}) {
       if (pathname === '/api/clear' && method === 'POST') {
         store.clearExpenses();
         return sendJson(res, 200, { ok: true, count: 0 });
+      }
+
+      if (pathname === '/api/backup' && method === 'GET') {
+        const { snapshot } = store.createBackupSnapshot();
+        const dateTag = todayDateString();
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="homeledger-backup-${dateTag}.json"`,
+          'Cache-Control': 'no-store'
+        });
+        res.end(JSON.stringify(snapshot, null, 2));
+        return;
+      }
+
+      if (pathname === '/api/restore' && method === 'POST') {
+        const body = await readRequestBody(req, 5 * 1024 * 1024);
+        const restored = store.restoreFromBackup(body);
+        return sendJson(res, 200, { ok: true, count: restored.expenses.length });
       }
 
       // Static file serving

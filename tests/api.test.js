@@ -144,6 +144,25 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     res = await fetch(`${ctx.baseUrl}/api/expenses?date=2026-12-09&period=all`);
     const listAfterDelete = await res.json();
     assert.equal(listAfterDelete.expenses.length, 3);
+
+    // 9. Backup and Restore round-trip
+    res = await fetch(`${ctx.baseUrl}/api/backup`);
+    assert.equal(res.status, 200);
+    const backup = await res.json();
+    assert.equal(backup.app, 'HomeLedger');
+    assert.equal(backup.expenses.length, 3);
+
+    res = await fetch(`${ctx.baseUrl}/api/clear`, { method: 'POST' });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${ctx.baseUrl}/api/restore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(backup)
+    });
+    assert.equal(res.status, 200);
+    const restored = await res.json();
+    assert.equal(restored.count, 3);
   } finally {
     await ctx.cleanup();
   }

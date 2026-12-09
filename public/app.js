@@ -4,6 +4,7 @@
   const state = {
     referenceDate: formatLocalDate(new Date()),
     period: 'weekly',
+    workspace: 'overview',
     categoryFilter: 'all',
     search: '',
     sort: 'date-desc',
@@ -89,6 +90,69 @@
       throw new Error(data.error || `Request failed (${res.status})`);
     }
     return data;
+  }
+
+  function setActivePeriodTab(period) {
+    state.period = period;
+    document.querySelectorAll('.tab[data-period]').forEach((t) => {
+      const isActive = t.dataset.period === period;
+      t.classList.toggle('active', isActive);
+      t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+  }
+
+  function applyWorkspaceNav(navKey) {
+    if (navKey === 'settings') {
+      openSettingsModal();
+      return;
+    }
+
+    state.workspace = navKey;
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nav === navKey);
+    });
+
+    const banner = document.getElementById('workspaceBanner');
+    const bannerText = document.getElementById('workspaceBannerText');
+
+    if (navKey === 'overview') {
+      banner.classList.add('hidden');
+      state.categoryFilter = 'all';
+      loadDashboard();
+    } else if (navKey === 'groceries') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'groceries';
+      bannerText.textContent = 'Groceries & Daily Workspace — Monthly Grocery entries & itemized bills';
+      banner.classList.remove('hidden');
+      loadDashboard();
+    } else if (navKey === 'bills') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'utilities';
+      bannerText.textContent = 'Bills, Insurance & Travel Workspace — Filtered to Current & Utility Bills (switch category filter below for Insurance / Travel / EMI)';
+      banner.classList.remove('hidden');
+      loadDashboard();
+    } else if (navKey === 'income') {
+      setActivePeriodTab('income');
+      state.categoryFilter = 'all';
+      banner.classList.add('hidden');
+      loadDashboard();
+    } else if (navKey === 'future') {
+      setActivePeriodTab('future');
+      state.categoryFilter = 'all';
+      banner.classList.add('hidden');
+      loadDashboard();
+    } else if (navKey === 'reports') {
+      setActivePeriodTab('monthly');
+      state.categoryFilter = 'all';
+      banner.classList.add('hidden');
+      loadDashboard().then(() => {
+        document.getElementById('analyticsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else if (navKey === 'ai') {
+      banner.classList.add('hidden');
+      document.getElementById('aiSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('aiChatInput').focus();
+    }
   }
 
   async function loadDashboard() {
@@ -336,8 +400,8 @@
       const ratio = i / 3;
       const y = padTop + plotH - ratio * plotH;
       const val = Math.round(maxVal * ratio);
-      svg += `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" />`;
-      svg += `<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${escapeHtml(state.settings.currency + val.toLocaleString())}</text>`;
+      svg += `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#e2e8e0" stroke-dasharray="3 3" />`;
+      svg += `<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#667770">${escapeHtml(state.settings.currency + val.toLocaleString())}</text>`;
     }
 
     series.forEach((item, idx) => {
@@ -348,10 +412,10 @@
       const yGroc = padTop + plotH - grocH;
 
       if (item.highlight) {
-        svg += `<rect x="${cx - slotW * 0.42}" y="${padTop}" width="${slotW * 0.84}" height="${plotH}" rx="8" fill="#f1f5f9" />`;
+        svg += `<rect x="${cx - slotW * 0.42}" y="${padTop}" width="${slotW * 0.84}" height="${plotH}" rx="8" fill="#eef4f0" />`;
       }
 
-      svg += `<rect x="${cx - barW - 2}" y="${yTotal}" width="${barW}" height="${Math.max(totalH, 2)}" rx="4" fill="#334155">
+      svg += `<rect x="${cx - barW - 2}" y="${yTotal}" width="${barW}" height="${Math.max(totalH, 2)}" rx="4" fill="#1b5e4d">
         <title>${escapeHtml(item.tooltip)}</title>
       </rect>`;
 
@@ -359,7 +423,7 @@
         <title>${escapeHtml(item.tooltip)}</title>
       </rect>`;
 
-      svg += `<text x="${cx}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="${item.highlight ? '700' : '500'}" fill="${item.highlight ? '#059669' : '#475569'}">${escapeHtml(item.label)}</text>`;
+      svg += `<text x="${cx}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="${item.highlight ? '700' : '500'}" fill="${item.highlight ? '#0c2b24' : '#556860'}">${escapeHtml(item.label)}</text>`;
     });
 
     svg += '</svg>';
@@ -379,9 +443,9 @@
     if (activeCats.length === 0 || totalAmount <= 0) {
       pieContainer.innerHTML = `
         <svg class="pie-svg" viewBox="0 0 200 200" role="img" aria-label="Empty category pie chart">
-          <circle cx="100" cy="100" r="78" fill="#f1f5f9" />
+          <circle cx="100" cy="100" r="78" fill="#edf2ef" />
           <circle cx="100" cy="100" r="46" fill="#ffffff" />
-          <text x="100" y="104" text-anchor="middle" font-size="12" fill="#64748b">No data</text>
+          <text x="100" y="104" text-anchor="middle" font-size="12" fill="#667770">No data</text>
         </svg>
       `;
       return;
@@ -427,8 +491,8 @@
       <svg class="pie-svg" viewBox="0 0 200 200" role="img" aria-label="Category pie chart">
         ${slicesSvg}
         <circle cx="100" cy="100" r="46" fill="#ffffff" />
-        <text x="100" y="94" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">TOTAL</text>
-        <text x="100" y="112" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">${escapeHtml(formatMoney(totalAmount))}</text>
+        <text x="100" y="94" text-anchor="middle" font-size="10.5" font-weight="600" fill="#667770">TOTAL</text>
+        <text x="100" y="112" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0c2b24">${escapeHtml(formatMoney(totalAmount))}</text>
       </svg>
     `;
   }
@@ -785,6 +849,34 @@
   }
 
   function bindEvents() {
+    // Language Switcher (English / Tamil)
+    if (window.HomeLedgerI18n) {
+      const currentLang = window.HomeLedgerI18n.getLanguage();
+      document.getElementById('languageSelect').value = currentLang;
+      document.getElementById('mobileLanguageSelect').value = currentLang;
+      window.HomeLedgerI18n.apply(currentLang);
+
+      const syncLang = (lang) => {
+        window.HomeLedgerI18n.setLanguage(lang);
+        document.getElementById('languageSelect').value = lang;
+        document.getElementById('mobileLanguageSelect').value = lang;
+      };
+      document.getElementById('languageSelect').addEventListener('change', (e) => syncLang(e.target.value));
+      document.getElementById('mobileLanguageSelect').addEventListener('change', (e) => syncLang(e.target.value));
+    }
+
+    // Sidebar & Mobile Bottom Nav
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => applyWorkspaceNav(btn.dataset.nav));
+    });
+
+    document.getElementById('resetWorkspaceBtn').addEventListener('click', () => {
+      setActivePeriodTab('weekly');
+      applyWorkspaceNav('overview');
+    });
+
+    document.getElementById('floatingAiBtn').addEventListener('click', () => applyWorkspaceNav('ai'));
+
     const refInput = document.getElementById('referenceDateInput');
     refInput.value = state.referenceDate;
 
@@ -828,13 +920,7 @@
     // Period Tabs
     document.querySelectorAll('.tab[data-period]').forEach((tab) => {
       tab.addEventListener('click', () => {
-        document.querySelectorAll('.tab[data-period]').forEach((t) => {
-          t.classList.remove('active');
-          t.setAttribute('aria-selected', 'false');
-        });
-        tab.classList.add('active');
-        tab.setAttribute('aria-selected', 'true');
-        state.period = tab.dataset.period;
+        setActivePeriodTab(tab.dataset.period);
         loadDashboard();
       });
     });
@@ -955,12 +1041,10 @@
     document.getElementById('closeExpenseModalBtn').addEventListener('click', closeExpenseModal);
     document.getElementById('cancelExpenseBtn').addEventListener('click', closeExpenseModal);
 
-    // Switch category list when changing Entry Type (Expense vs Salary/Income)
     document.getElementById('txTypeInput').addEventListener('change', (e) => {
       populateModalCategorySelect(e.target.value);
     });
 
-    // Auto-switch status to planned if user selects 'future' category
     document.getElementById('categoryInput').addEventListener('change', (e) => {
       if (e.target.value === 'future') {
         document.getElementById('statusInput').value = 'planned';
@@ -1107,6 +1191,26 @@
       closeSettingsModal();
       showToast('Budgets updated');
       await loadDashboard();
+    });
+
+    document.getElementById('restoreBackupInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const res = await apiRequest('/api/restore', {
+          method: 'POST',
+          body: JSON.stringify(parsed)
+        });
+        closeSettingsModal();
+        showToast(`Restored ${res.count} entries from backup`);
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message || 'Invalid backup file');
+      } finally {
+        e.target.value = '';
+      }
     });
 
     document.getElementById('loadSampleBtn').addEventListener('click', async () => {

@@ -1,0 +1,117 @@
+(function () {
+  'use strict';
+
+  const TRANSLATIONS = {
+    en: {
+      brandCaption: 'HOUSEHOLD FINANCE WORKSPACE',
+      selectLanguage: 'Select language',
+      workspace: 'WORKSPACE',
+      navOverview: 'Overview',
+      navGroceries: 'Groceries & Daily',
+      navBills: 'Bills, Insurance & Travel',
+      navSalary: 'Salary & Income',
+      navFuture: 'Future Planned',
+      navReports: 'Reports & Charts',
+      navAi: 'AI Helper',
+      navSettings: 'Settings & Backup',
+      mobileHome: 'Home',
+      mobileGrocery: 'Grocery',
+      mobileBills: 'Bills',
+      mobileSalary: 'Salary',
+      mobileFuture: 'Future',
+      mobileSettings: 'Settings',
+      serverOnline: 'Local Data Active',
+      sidebarNote: 'Salary, groceries, bills, insurance & receipts in one place.',
+      eyebrow: 'HOMELEDGER · HOUSEHOLD FINANCE WORKSPACE',
+      pageTitle: 'Household Finance Overview',
+      pageSubtitle: 'Track daily, weekly & monthly expenses, itemized groceries, salary, current bills, insurance, travel, and future plans.',
+      addSalary: '+ Add Salary',
+      groceryBill: '+ Grocery Bill',
+      addExpense: '+ Add Expense',
+      exportCsv: 'Export CSV',
+      budgetsBtn: 'Budgets & Backup',
+      kpiSalary: 'Monthly Salary & Net',
+      kpiDaily: 'Daily Expense',
+      kpiWeekly: 'Weekly Expense',
+      kpiMonthly: 'Monthly Expense',
+      kpiGrocery: 'Monthly Groceries',
+      kpiFuture: 'Future Planned',
+      quickTitle: 'Quick Small Expense, Bill & Insurance',
+      quickSubtitle: 'Log small cash items, current bill, insurance, travel, EMI, or salary',
+      aiQuickTitle: '✨ AI Smart Entry',
+      tabDaily: 'Daily',
+      tabWeekly: 'Weekly',
+      tabMonthly: 'Monthly',
+      tabIncome: 'Salary & Income',
+      tabFuture: 'Future Planned',
+      tabAll: 'All Entries',
+      ledgerTitle: 'Transaction Ledger'
+    },
+    ta: {
+      brandCaption: 'குடும்ப நிதி மேலாண்மை',
+      selectLanguage: 'மொழியைத் தேர்ந்தெடுக்கவும்',
+      workspace: 'பணியிடம்',
+      navOverview: 'முகப்பு',
+      navGroceries: 'மளிகை & தினசரி',
+      navBills: 'மின் கட்டணம், காப்பீடு & பயணம்',
+      navSalary: 'சம்பளம் & வருமானம்',
+      navFuture: 'எதிர்கால திட்டம்',
+      navReports: 'அறிக்கைகள் & வரைபடம்',
+      navAi: 'AI உதவியாளர்',
+      navSettings: 'அமைப்புகள் & காப்பு',
+      mobileHome: 'முகப்பு',
+      mobileGrocery: 'மளிகை',
+      mobileBills: 'கட்டணம்',
+      mobileSalary: 'சம்பளம்',
+      mobileFuture: 'திட்டம்',
+      mobileSettings: 'அமைப்பு',
+      serverOnline: 'உள்ளூர் தரவு செயல்பாட்டில்',
+      sidebarNote: 'சம்பளம், மளிகை, பில்கள், காப்பீடு மற்றும் செலவுகள் அனைத்தும் ஒரே இடத்தில்.',
+      eyebrow: 'HOMELEDGER · குடும்ப நிதி பணியிடம்',
+      pageTitle: 'குடும்ப வரவு செலவு சுருக்கம்',
+      pageSubtitle: 'தினசரி, வாராந்திர & மாதாந்திர செலவுகள், மளிகை பட்டியல், சம்பளம், மின் கட்டணம், காப்பீடு, பயணம் மற்றும் எதிர்கால திட்டங்கள்.',
+      addSalary: '+ சம்பளம் சேர்க்க',
+      groceryBill: '+ மளிகை பில்',
+      addExpense: '+ செலவு சேர்க்க',
+      exportCsv: 'CSV ஏற்றுமதி',
+      budgetsBtn: 'பட்ஜெட் & காப்பு',
+      kpiSalary: 'மாத சம்பளம் & இருப்பு',
+      kpiDaily: 'இன்றைய செலவு',
+      kpiWeekly: 'வார செலவு',
+      kpiMonthly: 'மாத செலவு',
+      kpiGrocery: 'மாத மளிகை',
+      kpiFuture: 'எதிர்கால திட்டம்',
+      quickTitle: 'விரைவு சிறு செலவு, பில் & காப்பீடு',
+      quickSubtitle: 'சிறிய செலவுகள், மின் கட்டணம், காப்பீடு, பயணம் அல்லது சம்பளம் சேர்க்க',
+      aiQuickTitle: '✨ AI விரைவு பதிவு',
+      tabDaily: 'தினசரி',
+      tabWeekly: 'வாராந்திரம்',
+      tabMonthly: 'மாதாந்திரம்',
+      tabIncome: 'சம்பளம் & வருமானம்',
+      tabFuture: 'எதிர்கால திட்டம்',
+      tabAll: 'அனைத்து பதிவுகள்',
+      ledgerTitle: 'வரவு செலவு பட்டியல்'
+    }
+  };
+
+  window.HomeLedgerI18n = {
+    getLanguage() {
+      return localStorage.getItem('hl-language') || 'en';
+    },
+    setLanguage(lang) {
+      const safe = TRANSLATIONS[lang] ? lang : 'en';
+      localStorage.setItem('hl-language', safe);
+      this.apply(safe);
+      return safe;
+    },
+    apply(lang) {
+      const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+          el.textContent = dict[key];
+        }
+      });
+    }
+  };
+})();
