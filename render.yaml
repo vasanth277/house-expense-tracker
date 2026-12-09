@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: homeledger-app
+    runtime: node
+    plan: starter
+    buildCommand: npm test
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATA_DIR
+        value: /opt/render/project/src/data
+    disk:
+      name: homeledger-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

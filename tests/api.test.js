@@ -18,6 +18,7 @@ async function startTempServer() {
 
   return {
     baseUrl,
+    dataFile,
     cleanup: () =>
       new Promise((resolve) => {
         server.close(() => {
@@ -164,19 +165,37 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     const restored = await res.json();
     assert.equal(restored.count, 3);
 
-    // 10. Account settings & PIN/Fingerprint security lifecycle (never leak pinHash/pinSalt)
+    // 10. Account settings & PIN/Fingerprint security lifecycle (never leak pinHash/pinSalt or raw bank details)
     res = await fetch(`${ctx.baseUrl}/api/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        account: { accountName: 'Joint Bank', openingBalance: 30000, cashInHand: 4000, emergencyReservePercent: 25 }
+        account: {
+          accountName: 'Joint Bank',
+          accountHolderName: 'Vasanth',
+          bankName: 'HDFC Bank',
+          accountNumber: '987654321099',
+          ifscCode: 'HDFC0001234',
+          upiId: 'vasanth@okhdfcbank',
+          openingBalance: 30000,
+          cashInHand: 4000,
+          emergencyReservePercent: 25
+        }
       })
     });
     assert.equal(res.status, 200);
     const acctSettings = (await res.json()).settings;
     assert.equal(acctSettings.account.accountName, 'Joint Bank');
-    assert.equal(acctSettings.account.openingBalance, 30000);
+    assert.equal(acctSettings.account.accountNumber, undefined);
+    assert.equal(acctSettings.account.accountNumberMasked, '•••• 1099');
+    assert.equal(acctSettings.account.encryptedAtRest, true);
     assert.equal(acctSettings.security.pinHash, undefined);
+
+    // Verify raw disk file encrypts account number, IFSC, and UPI ID
+    const diskText = fs.readFileSync(ctx.dataFile, 'utf8');
+    assert.equal(diskText.includes('987654321099'), false);
+    assert.equal(diskText.includes('HDFC0001234'), false);
+    assert.match(diskText, /enc:v1:/);
 
     res = await fetch(`${ctx.baseUrl}/api/security/pin`, {
       method: 'POST',
@@ -184,11 +203,16 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
       body: JSON.stringify({ pin: '4321' })
     });
     assert.equal(res.status, 200);
-    const pinData = (await res.json()).settings;
-    assert.equal(pinData.security.lockEnabled, true);
-    assert.equal(pinData.security.hasPin, true);
-    assert.equal(pinData.security.pinHash, undefined);
+    const pinData = await res.json();
+    assert.equal(pinData.settings.security.lockEnabled, true);
+    assert.equal(pinData.settings.security.hasPin, true);
+    assert.ok(pinData.sessionToken);
 
+    // Protected dashboard must reject requests without session token once locked
+    res = await fetch(`${ctx.baseUrl}/api/dashboard?date=2026-12-09`);
+    assert.equal(res.status, 401);
+
+    // Wrong PIN fails
     res = await fetch(`${ctx.baseUrl}/api/security/verify-pin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -196,14 +220,25 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     });
     assert.equal(res.status, 401);
 
+    // Correct PIN returns sessionToken which unlocks protected endpoints
     res = await fetch(`${ctx.baseUrl}/api/security/verify-pin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pin: '4321' })
     });
     assert.equal(res.status, 200);
+    const unlockData = await res.json();
+    assert.ok(unlockData.sessionToken);
 
-    res = await fetch(`${ctx.baseUrl}/api/security/disable`, { method: 'POST' });
+    res = await fetch(`${ctx.baseUrl}/api/dashboard?date=2026-12-09`, {
+      headers: { 'x-session-token': unlockData.sessionToken }
+    });
+    assert.equal(res.status, 200);
+
+    res = await fetch(`${ctx.baseUrl}/api/security/disable`, {
+      method: 'POST',
+      headers: { 'x-session-token': unlockData.sessionToken }
+    });
     assert.equal(res.status, 200);
     assert.equal((await res.json()).settings.security.lockEnabled, false);
   } finally {

@@ -10,7 +10,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-start "HomeLedger" /min cmd /c "cd /d ""%~dp0"" && node server.js"
+start "HomeLedger Server" /min cmd /c "cd /d ""%~dp0"" && node server.js"
 
 powershell -NoProfile -Command "$end=(Get-Date).AddSeconds(20); do { try { $null=Invoke-RestMethod 'http://127.0.0.1:3456/api/health' -TimeoutSec 2; exit 0 } catch { Start-Sleep -Milliseconds 400 } } while ((Get-Date) -lt $end); exit 1"
 if errorlevel 1 (
@@ -19,6 +19,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
-start "" "http://127.0.0.1:3456"
-echo HomeLedger is open at http://127.0.0.1:3456. Leave the minimized server window running while you use it.
+if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
+  start "" "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" --app=http://127.0.0.1:3456
+) else if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
+  start "" "%ProgramFiles%\Google\Chrome\Application\chrome.exe" --app=http://127.0.0.1:3456
+) else (
+  start "" "http://127.0.0.1:3456"
+)
+
+echo HomeLedger App is running at http://127.0.0.1:3456. Leave the minimized server window running while you use it.
 timeout /t 4 >nul

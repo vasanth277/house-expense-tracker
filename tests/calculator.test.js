@@ -10,6 +10,7 @@ const {
   filterExpenses,
   summarizeExpenses,
   buildSpendPlan,
+  buildCategoryBoxesSummary,
   expensesToCsv
 } = require('../lib/calculator');
 
@@ -204,4 +205,28 @@ test('buildSpendPlan computes available balance, reserves, safe-to-spend, and da
   assert.equal(plan.safeToSpend, 32600);
   assert.equal(plan.allocations.length, 4);
   assert.equal(plan.status, 'healthy');
+});
+
+test('buildCategoryBoxesSummary separates Household, Travel, Insurance types, and Shopping', () => {
+  const entries = [
+    { id: '1', type: 'expense', category: 'groceries', title: 'Rice', date: '2026-12-09', amount: 400, status: 'paid' },
+    { id: '2', type: 'expense', category: 'utilities', title: 'Electricity', date: '2026-12-08', amount: 1500, status: 'paid' },
+    { id: '3', type: 'expense', category: 'housing', title: 'Rent', date: '2026-12-01', amount: 12000, status: 'paid' },
+    { id: '4', type: 'expense', category: 'travel', title: 'Metro', date: '2026-12-09', amount: 120, status: 'paid' },
+    { id: '5', type: 'expense', category: 'insurance_health', title: 'Health', date: '2026-12-02', amount: 1100, status: 'paid' },
+    { id: '6', type: 'expense', category: 'insurance_vehicle', title: 'Bike Ins', date: '2026-12-03', amount: 900, status: 'paid' },
+    { id: '7', type: 'expense', category: 'shopping', title: 'Shoes', date: '2026-12-09', amount: 1800, status: 'paid' }
+  ];
+  const boxes = buildCategoryBoxesSummary(entries, '2026-12-09');
+  assert.equal(boxes.household.groceries.monthly, 400);
+  assert.equal(boxes.household.electricity.monthly, 1500);
+  assert.equal(boxes.household.rent.monthly, 12000);
+  assert.equal(boxes.household.weekly, 1900);
+  assert.equal(boxes.household.monthly, 13900);
+  assert.equal(boxes.travel.daily, 120);
+  assert.equal(boxes.insurance.types.health.monthly, 1100);
+  assert.equal(boxes.insurance.types.vehicle.monthly, 900);
+  assert.equal(boxes.insurance.monthly, 2000);
+  assert.equal(boxes.shopping.daily, 1800);
+  assert.equal(boxes.overall.total, 17820);
 });

@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { URL } = require('url');
 const {
   CATEGORIES,
@@ -11,6 +12,7 @@ const {
   filterExpenses,
   summarizeExpenses,
   buildSpendPlan,
+  buildCategoryBoxesSummary,
   expensesToCsv
 } = require('./lib/calculator');
 const { ExpenseStore } = require('./lib/storage');
@@ -31,9 +33,16 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'no-referrer'
+};
+
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
+    ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
   });
@@ -70,9 +79,27 @@ function readRequestBody(req, maxBytes = 1024 * 1024) {
 }
 
 function createAppServer(options = {}) {
-  const dataFile = options.dataFile || path.join(__dirname, 'data', 'expenses.json');
+  const dataDir = options.dataDir || process.env.DATA_DIR || path.join(__dirname, 'data');
+  const dataFile = options.dataFile || path.join(dataDir, 'expenses.json');
   const publicDir = options.publicDir || path.join(__dirname, 'public');
   const store = new ExpenseStore(dataFile);
+  const activeTokens = new Set();
+
+  function issueSessionToken() {
+    const token = crypto.randomBytes(24).toString('hex');
+    activeTokens.add(token);
+    return token;
+  }
+
+  function isAuthorized(req) {
+    const settings = store.getSettings();
+    if (!settings.security.lockEnabled) {
+      return true;
+    }
+    const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const token = req.headers['x-session-token'] || reqUrl.searchParams.get('token') || '';
+    return Boolean(token && activeTokens.has(token));
+  }
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -88,6 +115,43 @@ function createAppServer(options = {}) {
         });
       }
 
+      if (pathname === '/api/security/status' && method === 'GET') {
+        const sec = store.getSettings().security;
+        return sendJson(res, 200, {
+          security: sec,
+          unlocked: !sec.lockEnabled || isAuthorized(req)
+        });
+      }
+
+      if (pathname === '/api/security/verify-pin' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const valid = store.verifySecurityPin(body.pin);
+        if (!valid) {
+          return sendJson(res, 401, { ok: false, error: 'Incorrect security PIN.' });
+        }
+        return sendJson(res, 200, { ok: true, sessionToken: issueSessionToken() });
+      }
+
+      if (pathname === '/api/security/verify-fingerprint' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const sec = store.getSettings().security;
+        if (!sec.fingerprintEnabled || !sec.webauthnCredentialId || body.credentialId !== sec.webauthnCredentialId) {
+          return sendJson(res, 401, { ok: false, error: 'Fingerprint verification failed.' });
+        }
+        return sendJson(res, 200, { ok: true, sessionToken: issueSessionToken() });
+      }
+
+      if (pathname === '/api/security/logout' && method === 'POST') {
+        const token = req.headers['x-session-token'];
+        if (token) activeTokens.delete(token);
+        return sendJson(res, 200, { ok: true });
+      }
+
+      // Enforce lock session for all protected API endpoints
+      if (pathname.startsWith('/api/') && !isAuthorized(req)) {
+        return sendJson(res, 401, { error: 'Workspace is locked. Verify PIN or Fingerprint.', locked: true });
+      }
+
       if (pathname === '/api/dashboard' && method === 'GET') {
         const refDate = reqUrl.searchParams.get('date') || todayDateString();
         const period = reqUrl.searchParams.get('period') || 'all';
@@ -97,6 +161,7 @@ function createAppServer(options = {}) {
         const { expenses, settings } = store.getAll();
         const summary = summarizeExpenses(expenses, refDate, settings.budgets);
         const spendPlan = buildSpendPlan(summary, settings.account);
+        const categoryBoxes = buildCategoryBoxesSummary(expenses, refDate);
         const filtered = filterExpenses(expenses, { period, date: refDate, category, search });
         const insights = generateSmartInsights(expenses, summary, settings.currency, spendPlan);
 
@@ -106,6 +171,7 @@ function createAppServer(options = {}) {
           settings,
           summary,
           spendPlan,
+          categoryBoxes,
           insights,
           expenses: filtered
         });
@@ -198,16 +264,7 @@ function createAppServer(options = {}) {
       if (pathname === '/api/security/pin' && method === 'POST') {
         const body = await readRequestBody(req);
         const updated = store.setSecurityPin(body.pin);
-        return sendJson(res, 200, { settings: updated });
-      }
-
-      if (pathname === '/api/security/verify-pin' && method === 'POST') {
-        const body = await readRequestBody(req);
-        const valid = store.verifySecurityPin(body.pin);
-        if (!valid) {
-          return sendJson(res, 401, { ok: false, error: 'Incorrect security PIN.' });
-        }
-        return sendJson(res, 200, { ok: true });
+        return sendJson(res, 200, { settings: updated, sessionToken: issueSessionToken() });
       }
 
       if (pathname === '/api/security/fingerprint' && method === 'POST') {
@@ -223,11 +280,12 @@ function createAppServer(options = {}) {
             webauthnCredentialId: credentialId.slice(0, 512)
           }
         });
-        return sendJson(res, 200, { settings: updated });
+        return sendJson(res, 200, { settings: updated, sessionToken: issueSessionToken() });
       }
 
       if (pathname === '/api/security/disable' && method === 'POST') {
         const updated = store.disableSecurityLock();
+        activeTokens.clear();
         return sendJson(res, 200, { settings: updated });
       }
 
@@ -240,6 +298,7 @@ function createAppServer(options = {}) {
         const csv = expensesToCsv(filtered);
 
         res.writeHead(200, {
+          ...SECURITY_HEADERS,
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="house-expenses-${period}-${refDate}.csv"`,
           'Cache-Control': 'no-store'
@@ -262,6 +321,7 @@ function createAppServer(options = {}) {
         const { snapshot } = store.createBackupSnapshot();
         const dateTag = todayDateString();
         res.writeHead(200, {
+          ...SECURITY_HEADERS,
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': `attachment; filename="homeledger-backup-${dateTag}.json"`,
           'Cache-Control': 'no-store'
@@ -281,13 +341,14 @@ function createAppServer(options = {}) {
         const safeRelPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
         const resolved = path.resolve(publicDir, safeRelPath);
         if (!resolved.startsWith(path.resolve(publicDir))) {
-          res.writeHead(403);
+          res.writeHead(403, SECURITY_HEADERS);
           res.end('Forbidden');
           return;
         }
         if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
           const ext = path.extname(resolved).toLowerCase();
           res.writeHead(200, {
+            ...SECURITY_HEADERS,
             'Content-Type': MIME_TYPES[ext] || 'application/octet-stream'
           });
           fs.createReadStream(resolved).pipe(res);
@@ -307,7 +368,7 @@ function createAppServer(options = {}) {
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3456;
-  const host = process.env.HOST || '127.0.0.1';
+  const host = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
   const server = createAppServer();
   server.listen(port, host, () => {
     console.log(`House Expense & Grocery Calculator running at http://${host}:${port}`);

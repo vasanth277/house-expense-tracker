@@ -260,6 +260,27 @@ body {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.sidebar-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  width: 100%;
+  border: 1px solid rgba(230, 200, 110, 0.45);
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(230, 200, 110, 0.22), rgba(200, 239, 121, 0.16));
+  color: #fef9c3;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sidebar-install-btn:hover {
+  background: linear-gradient(135deg, rgba(230, 200, 110, 0.32), rgba(200, 239, 121, 0.25));
+}
+
 .mobile-header,
 .bottom-nav {
   display: none;
@@ -1695,13 +1716,284 @@ body {
   gap: 6px;
 }
 
+/* ---------- Colorful Separate Expense Hub Boxes ---------- */
+.boxes-section {
+  margin-bottom: 18px;
+}
+
+.boxes-overall-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 15px 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+
+.overall-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.overall-pill {
+  background: #f1f6f3;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.overall-pill strong {
+  color: var(--forest-900);
+}
+
+.overall-pill-dark {
+  background: var(--forest-900);
+  color: #d9f99d;
+  border-color: var(--forest-900);
+}
+
+.overall-pill-dark strong {
+  color: #ffffff;
+}
+
+.category-boxes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cat-hub {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+
+.cat-hub-head {
+  padding: 16px 18px;
+  color: #ffffff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cat-hub-household .cat-hub-head {
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+}
+
+.cat-hub-travel .cat-hub-head {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+}
+
+.cat-hub-insurance .cat-hub-head {
+  background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+}
+
+.cat-hub-shopping .cat-hub-head {
+  background: linear-gradient(135deg, #e11d48 0%, #f97316 100%);
+}
+
+.cat-hub-badge {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 5px;
+}
+
+.cat-hub-head h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 750;
+}
+
+.cat-hub-head p {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.cat-hub-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-hub-light {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.btn-hub-light:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.btn-hub-upi {
+  background: #ffffff;
+  color: #0c2b24;
+  font-weight: 700;
+}
+
+.btn-hub-upi:hover {
+  background: #f8fafc;
+}
+
+.cat-hub-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+  padding: 13px 18px;
+  background: #f9fbfa;
+  border-bottom: 1px solid var(--border);
+}
+
+.cat-hub-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cat-hub-summary span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cat-hub-summary strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--forest-900);
+  font-variant-numeric: tabular-nums;
+}
+
+.subbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.subbox {
+  border-radius: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.subbox-emerald { border-left-color: #10b981; background: #f2fbf7; }
+.subbox-amber { border-left-color: #f59e0b; background: #fffbeb; }
+.subbox-violet { border-left-color: #8b5cf6; background: #f7f4ff; }
+.subbox-blue { border-left-color: #3b82f6; background: #f3f8ff; }
+.subbox-purple { border-left-color: #7c3aed; background: #f8f4ff; }
+.subbox-indigo { border-left-color: #4f46e5; background: #f3f4ff; }
+.subbox-sky { border-left-color: #0284c7; background: #f0f9ff; }
+.subbox-fuchsia { border-left-color: #c026d3; background: #fdf4ff; }
+
+.subbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.subbox-top strong {
+  font-size: 0.86rem;
+  color: var(--forest-900);
+}
+
+.subbox-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.mini-btn {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--forest-900);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mini-btn.mini-upi {
+  background: #4338ca;
+  color: #ffffff;
+  border-color: #4338ca;
+}
+
+.subbox-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.subbox-nums strong {
+  color: var(--forest-900);
+}
+
+.hub-footer-bar {
+  margin-top: auto;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.install-step {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+
 @media (max-width: 1120px) {
   .spend-plan-grid,
-  .upi-modal-grid {
+  .upi-modal-grid,
+  .category-boxes-grid {
     grid-template-columns: 1fr;
   }
   .account-details-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .subbox-grid {
+    grid-template-columns: 1fr;
   }
 }
 

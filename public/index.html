@@ -38,6 +38,10 @@
           <span class="nav-icon" aria-hidden="true">🏦</span>
           <span data-i18n="navAccount">Account &amp; Spend Plan</span>
         </button>
+        <button type="button" class="nav-link" data-nav="boxes">
+          <span class="nav-icon" aria-hidden="true">▦</span>
+          <span>Separate Category Boxes</span>
+        </button>
         <button type="button" class="nav-link" data-nav="groceries">
           <span class="nav-icon" aria-hidden="true">🛒</span>
           <span data-i18n="navGroceries">Groceries &amp; Daily</span>
@@ -73,6 +77,10 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span data-i18n="serverOnline">Local Data Active</span>
         </div>
+        <button type="button" class="sidebar-install-btn" id="installAppBtn">
+          <span>📲</span>
+          <span>Install as App</span>
+        </button>
         <button type="button" class="sidebar-lock-btn hidden" id="sidebarLockBtn">
           <span>🔒</span>
           <span data-i18n="lockAppBtn">Lock Workspace</span>
@@ -221,6 +229,232 @@
           </div>
           <div class="kpi-foot" id="futureFoot">Next 30 days: ₹0</div>
         </article>
+      </section>
+
+      <!-- Separate Colourful Category Boxes (Household, Travel, Insurances, Shopping) -->
+      <section class="boxes-section" id="categoryBoxesSection" aria-label="Separate Category Expense Boxes">
+        <div class="boxes-overall-bar">
+          <div>
+            <h2 class="panel-title">Separate Expense Hubs — Weekly, Monthly &amp; Overall Totals</h2>
+            <p class="panel-subtitle">Each category is tracked separately with its own Weekly, Monthly, Total &amp; Pay via UPI controls</p>
+          </div>
+          <div class="overall-pills" id="overallBoxTotals">
+            <span class="overall-pill">Today: <strong id="ovDailyTotal">₹0</strong></span>
+            <span class="overall-pill">This Week: <strong id="ovWeeklyTotal">₹0</strong></span>
+            <span class="overall-pill">This Month: <strong id="ovMonthlyTotal">₹0</strong></span>
+            <span class="overall-pill overall-pill-dark">Overall Total: <strong id="ovAllTotal">₹0</strong></span>
+          </div>
+        </div>
+
+        <div class="category-boxes-grid">
+          <!-- Box 1: Household (Groceries, Electricity, House Rent) -->
+          <article class="cat-hub cat-hub-household">
+            <div class="cat-hub-head">
+              <div>
+                <span class="cat-hub-badge">HOUSEHOLD HUB</span>
+                <h3>🏠 Household Expenses</h3>
+                <p>Groceries, Electricity &amp; House Rent kept separate inside Household</p>
+              </div>
+              <div class="cat-hub-actions">
+                <button type="button" class="btn btn-hub-light btn-xs" data-box-add="groceries">+ Add</button>
+                <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="groceries" data-upi-label="Household Expense" data-upi-vpa="household@upi">📱 Pay UPI</button>
+              </div>
+            </div>
+            <div class="cat-hub-summary" id="hubHouseholdTotals">
+              <div><span>This Week</span><strong id="hhWeekly">₹0</strong></div>
+              <div><span>This Month</span><strong id="hhMonthly">₹0</strong></div>
+              <div><span>Overall Total</span><strong id="hhTotal">₹0</strong></div>
+            </div>
+            <div class="subbox-grid">
+              <div class="subbox subbox-emerald">
+                <div class="subbox-top">
+                  <strong>🛒 Groceries</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="groceries" data-grocery-preset="true">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="groceries" data-upi-label="Grocery Store" data-upi-vpa="groceries@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Week: <strong id="subGrocWeek">₹0</strong></span>
+                  <span>Month: <strong id="subGrocMonth">₹0</strong></span>
+                  <span>Total: <strong id="subGrocTotal">₹0</strong></span>
+                </div>
+              </div>
+
+              <div class="subbox subbox-amber">
+                <div class="subbox-top">
+                  <strong>⚡ Electricity</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="utilities">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="utilities" data-upi-label="Electricity Bill" data-upi-vpa="electricity@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Week: <strong id="subElecWeek">₹0</strong></span>
+                  <span>Month: <strong id="subElecMonth">₹0</strong></span>
+                  <span>Total: <strong id="subElecTotal">₹0</strong></span>
+                </div>
+              </div>
+
+              <div class="subbox subbox-violet">
+                <div class="subbox-top">
+                  <strong>🏡 House Rent</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="housing">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="housing" data-upi-label="House Rent" data-upi-vpa="houserent@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Week: <strong id="subRentWeek">₹0</strong></span>
+                  <span>Month: <strong id="subRentMonth">₹0</strong></span>
+                  <span>Total: <strong id="subRentTotal">₹0</strong></span>
+                </div>
+              </div>
+
+              <div class="subbox subbox-blue">
+                <div class="subbox-top">
+                  <strong>🥛 Daily &amp; Small</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="petty">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="daily" data-upi-label="Daily Household" data-upi-vpa="daily@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Week: <strong id="subDailyWeek">₹0</strong></span>
+                  <span>Month: <strong id="subDailyMonth">₹0</strong></span>
+                  <span>Total: <strong id="subDailyTotal">₹0</strong></span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Box 2: Travel Expenses (Separate) -->
+          <article class="cat-hub cat-hub-travel">
+            <div class="cat-hub-head">
+              <div>
+                <span class="cat-hub-badge">TRAVEL HUB</span>
+                <h3>🚗 Travel Expenses</h3>
+                <p>Fuel, Metro, Bus, Cab, Train &amp; Family Trips tracked separately</p>
+              </div>
+              <div class="cat-hub-actions">
+                <button type="button" class="btn btn-hub-light btn-xs" data-box-add="travel">+ Add Travel</button>
+                <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="travel" data-upi-label="Travel / Fuel" data-upi-vpa="travel@upi">📱 Pay UPI</button>
+              </div>
+            </div>
+            <div class="cat-hub-summary">
+              <div><span>Today</span><strong id="trDaily">₹0</strong></div>
+              <div><span>This Week</span><strong id="trWeekly">₹0</strong></div>
+              <div><span>This Month</span><strong id="trMonthly">₹0</strong></div>
+              <div><span>Overall Total</span><strong id="trTotal">₹0</strong></div>
+            </div>
+            <div class="hub-footer-bar">
+              <span id="trCountNote">0 travel entries recorded</span>
+              <button type="button" class="btn btn-ghost btn-xs" data-filter-cat="travel">Filter Travel in Ledger</button>
+            </div>
+          </article>
+
+          <!-- Box 3: Insurances (All Types Separate) -->
+          <article class="cat-hub cat-hub-insurance">
+            <div class="cat-hub-head">
+              <div>
+                <span class="cat-hub-badge">INSURANCE HUB</span>
+                <h3>🛡️ Insurances (All Types Separate)</h3>
+                <p>Health, Life/Term, Vehicle &amp; Home policies tracked individually</p>
+              </div>
+              <div class="cat-hub-actions">
+                <button type="button" class="btn btn-hub-light btn-xs" data-box-add="insurance_health">+ Add Policy</button>
+                <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="insurance_health" data-upi-label="Insurance Premium" data-upi-vpa="insurance@upi">📱 Pay UPI</button>
+              </div>
+            </div>
+            <div class="cat-hub-summary">
+              <div><span>This Week</span><strong id="insWeekly">₹0</strong></div>
+              <div><span>This Month</span><strong id="insMonthly">₹0</strong></div>
+              <div><span>Overall Total</span><strong id="insTotal">₹0</strong></div>
+            </div>
+            <div class="subbox-grid">
+              <div class="subbox subbox-purple">
+                <div class="subbox-top">
+                  <strong>🏥 Health</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="insurance_health">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="insurance_health" data-upi-label="Health Insurance" data-upi-vpa="healthins@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Month: <strong id="insHealthMonth">₹0</strong></span>
+                  <span>Total: <strong id="insHealthTotal">₹0</strong></span>
+                </div>
+              </div>
+
+              <div class="subbox subbox-indigo">
+                <div class="subbox-top">
+                  <strong>🧬 Life / Term</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="insurance_life">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="insurance_life" data-upi-label="Life Insurance" data-upi-vpa="lifeins@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Month: <strong id="insLifeMonth">₹0</strong></span>
+                  <span>Total: <strong id="insLifeTotal">₹0</strong></span>
+                </div>
+              </div>
+
+              <div class="subbox subbox-sky">
+                <div class="subbox-top">
+                  <strong>🚘 Vehicle</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="insurance_vehicle">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="insurance_vehicle" data-upi-label="Vehicle Insurance" data-upi-vpa="vehicleins@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Month: <strong id="insVehMonth">₹0</strong></span>
+                  <span>Total: <strong id="insVehTotal">₹0</strong></span>
+                </div>
+              </div>
+
+              <div class="subbox subbox-fuchsia">
+                <div class="subbox-top">
+                  <strong>🏠 Home / Other</strong>
+                  <div class="subbox-btns">
+                    <button type="button" class="mini-btn" data-box-add="insurance_home">+</button>
+                    <button type="button" class="mini-btn mini-upi" data-box-upi="insurance_home" data-upi-label="Home Insurance" data-upi-vpa="homeins@upi">UPI</button>
+                  </div>
+                </div>
+                <div class="subbox-nums">
+                  <span>Month: <strong id="insHomeMonth">₹0</strong></span>
+                  <span>Total: <strong id="insHomeTotal">₹0</strong></span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Box 4: Shopping Expenses (Separate) -->
+          <article class="cat-hub cat-hub-shopping">
+            <div class="cat-hub-head">
+              <div>
+                <span class="cat-hub-badge">SHOPPING HUB</span>
+                <h3>🛍️ Shopping Expenses</h3>
+                <p>Apparel, Electronics, Appliances &amp; Online orders kept separate</p>
+              </div>
+              <div class="cat-hub-actions">
+                <button type="button" class="btn btn-hub-light btn-xs" data-box-add="shopping">+ Add Shopping</button>
+                <button type="button" class="btn btn-hub-upi btn-xs" data-box-upi="shopping" data-upi-label="Shopping Payment" data-upi-vpa="shopping@upi">📱 Pay UPI</button>
+              </div>
+            </div>
+            <div class="cat-hub-summary">
+              <div><span>Today</span><strong id="shDaily">₹0</strong></div>
+              <div><span>This Week</span><strong id="shWeekly">₹0</strong></div>
+              <div><span>This Month</span><strong id="shMonthly">₹0</strong></div>
+              <div><span>Overall Total</span><strong id="shTotal">₹0</strong></div>
+            </div>
+            <div class="hub-footer-bar">
+              <span id="shCountNote">0 shopping entries recorded</span>
+              <button type="button" class="btn btn-ghost btn-xs" data-filter-cat="shopping">Filter Shopping in Ledger</button>
+            </div>
+          </article>
+        </div>
       </section>
 
       <!-- Account Available Balance & Smart Spend Plan -->
@@ -755,7 +989,7 @@
             <p class="panel-subtitle">Download a verified JSON backup (saved in <code>data/backups</code>), restore from a backup file, or reset sample data.</p>
           </div>
           <div class="danger-actions">
-            <a class="btn btn-secondary btn-sm" href="/api/backup">Back up now (.json)</a>
+            <a class="btn btn-secondary btn-sm" id="backupDownloadLink" href="/api/backup">Back up now (.json)</a>
             <label class="btn btn-ghost btn-sm file-upload-btn">
               Restore Backup
               <input type="file" id="restoreBackupInput" accept="application/json,.json" hidden />
@@ -861,6 +1095,38 @@
         <input type="password" inputmode="numeric" maxlength="6" id="unlockPinInput" placeholder="Enter 4–6 digit PIN" aria-label="Enter security PIN" />
         <button type="submit" class="btn btn-secondary">Unlock with PIN</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Install / Deploy as App Modal -->
+  <div class="modal-backdrop hidden" id="installModal" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="installModalTitle">Install &amp; Deploy HomeLedger as an App</h3>
+          <p class="panel-subtitle">Use HomeLedger like a standalone desktop or mobile app</p>
+        </div>
+        <button type="button" class="btn btn-icon" id="closeInstallModalBtn" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="install-steps">
+          <div class="install-step">
+            <strong>1. Desktop App (Chrome / Edge on Windows)</strong>
+            <p class="panel-subtitle">Click your browser's address bar <strong>Install</strong> icon (or Menu &rarr; Apps &rarr; <em>Install HomeLedger</em>), or double-click <code>Start HomeLedger.bat</code> to launch directly in a standalone app window.</p>
+          </div>
+          <div class="install-step">
+            <strong>2. Phone App (Android / iPhone)</strong>
+            <p class="panel-subtitle">Deploy to Render using the included <code>render.yaml</code> over HTTPS, then open the URL in Chrome/Safari and tap <strong>Install app</strong> / <strong>Add to Home Screen</strong>.</p>
+          </div>
+          <div class="install-step">
+            <strong>3. Bank &amp; Security Protection</strong>
+            <p class="panel-subtitle">Bank account numbers, IFSC, and UPI IDs are encrypted at rest with AES-256-GCM and masked in the UI. Enable Fingerprint / PIN lock in <em>Account, Budgets &amp; Lock</em>.</p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" id="closeInstallDoneBtn">Got it</button>
+        </div>
+      </div>
     </div>
   </div>
 

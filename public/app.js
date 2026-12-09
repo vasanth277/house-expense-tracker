@@ -18,11 +18,25 @@
     },
     summary: null,
     spendPlan: null,
+    categoryBoxes: null,
     insights: [],
     expenses: [],
     expandedRows: new Set(),
-    pendingAiDrafts: []
+    pendingAiDrafts: [],
+    deferredInstallPrompt: null
   };
+
+  function getSessionToken() {
+    return sessionStorage.getItem('hl-session-token') || '';
+  }
+
+  function setSessionToken(token) {
+    if (token) {
+      sessionStorage.setItem('hl-session-token', token);
+    } else {
+      sessionStorage.removeItem('hl-session-token');
+    }
+  }
 
   function formatLocalDate(dt) {
     const y = dt.getFullYear();
@@ -84,11 +98,23 @@
   }
 
   async function apiRequest(url, options = {}) {
+    const token = getSessionToken();
+    const extraHeaders = token ? { 'x-session-token': token } : {};
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...extraHeaders,
+        ...(options.headers || {})
+      }
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && data.locked) {
+      setSessionToken('');
+      state.settings.security = { ...(state.settings.security || {}), lockEnabled: true };
+      syncSecurityUi();
+      throw new Error(data.error || 'Workspace is locked.');
+    }
     if (!res.ok) {
       throw new Error(data.error || `Request failed (${res.status})`);
     }
@@ -125,6 +151,9 @@
     } else if (navKey === 'account') {
       banner.classList.add('hidden');
       document.getElementById('spendPlanSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (navKey === 'boxes') {
+      banner.classList.add('hidden');
+      document.getElementById('categoryBoxesSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (navKey === 'groceries') {
       setActivePeriodTab('monthly');
       state.categoryFilter = 'groceries';
@@ -175,6 +204,7 @@
     state.settings = data.settings;
     state.summary = data.summary;
     state.spendPlan = data.spendPlan || null;
+    state.categoryBoxes = data.categoryBoxes || null;
     state.insights = data.insights || [];
     state.expenses = sortExpenses(data.expenses);
 
@@ -341,13 +371,19 @@
     if (!s) return;
     const strip = document.getElementById('periodSummaryStrip');
     const exportLink = document.getElementById('exportCsvLink');
+    const backupLink = document.getElementById('backupDownloadLink');
+    const token = getSessionToken();
     const params = new URLSearchParams({
       date: state.referenceDate,
       period: state.period,
       category: state.categoryFilter,
       search: state.search
     });
+    if (token) params.set('token', token);
     exportLink.href = `/api/export.csv?${params.toString()}`;
+    if (backupLink) {
+      backupLink.href = token ? `/api/backup?token=${encodeURIComponent(token)}` : '/api/backup';
+    }
 
     if (state.period === 'daily') {
       strip.textContent = `Daily view for ${formatDisplayDate(s.daily.date)} · Total ${formatMoney(s.daily.total)}`;
@@ -726,8 +762,71 @@
     `).join('');
   }
 
+  function renderCategoryBoxes() {
+    const cb = state.categoryBoxes;
+    if (!cb) return;
+
+    document.getElementById('ovDailyTotal').textContent = formatMoney(cb.overall.daily);
+    document.getElementById('ovWeeklyTotal').textContent = formatMoney(cb.overall.weekly);
+    document.getElementById('ovMonthlyTotal').textContent = formatMoney(cb.overall.monthly);
+    document.getElementById('ovAllTotal').textContent = formatMoney(cb.overall.total);
+
+    // Household Hub
+    document.getElementById('hhWeekly').textContent = formatMoney(cb.household.weekly);
+    document.getElementById('hhMonthly').textContent = formatMoney(cb.household.monthly);
+    document.getElementById('hhTotal').textContent = formatMoney(cb.household.total);
+
+    document.getElementById('subGrocWeek').textContent = formatMoney(cb.household.groceries.weekly);
+    document.getElementById('subGrocMonth').textContent = formatMoney(cb.household.groceries.monthly);
+    document.getElementById('subGrocTotal').textContent = formatMoney(cb.household.groceries.total);
+
+    document.getElementById('subElecWeek').textContent = formatMoney(cb.household.electricity.weekly);
+    document.getElementById('subElecMonth').textContent = formatMoney(cb.household.electricity.monthly);
+    document.getElementById('subElecTotal').textContent = formatMoney(cb.household.electricity.total);
+
+    document.getElementById('subRentWeek').textContent = formatMoney(cb.household.rent.weekly);
+    document.getElementById('subRentMonth').textContent = formatMoney(cb.household.rent.monthly);
+    document.getElementById('subRentTotal').textContent = formatMoney(cb.household.rent.total);
+
+    document.getElementById('subDailyWeek').textContent = formatMoney(cb.household.householdOther.weekly);
+    document.getElementById('subDailyMonth').textContent = formatMoney(cb.household.householdOther.monthly);
+    document.getElementById('subDailyTotal').textContent = formatMoney(cb.household.householdOther.total);
+
+    // Travel Hub
+    document.getElementById('trDaily').textContent = formatMoney(cb.travel.daily);
+    document.getElementById('trWeekly').textContent = formatMoney(cb.travel.weekly);
+    document.getElementById('trMonthly').textContent = formatMoney(cb.travel.monthly);
+    document.getElementById('trTotal').textContent = formatMoney(cb.travel.total);
+    document.getElementById('trCountNote').textContent = `${cb.travel.count} travel ${cb.travel.count === 1 ? 'entry' : 'entries'} recorded`;
+
+    // Insurance Hub
+    document.getElementById('insWeekly').textContent = formatMoney(cb.insurance.weekly);
+    document.getElementById('insMonthly').textContent = formatMoney(cb.insurance.monthly);
+    document.getElementById('insTotal').textContent = formatMoney(cb.insurance.total);
+
+    document.getElementById('insHealthMonth').textContent = formatMoney(cb.insurance.types.health.monthly);
+    document.getElementById('insHealthTotal').textContent = formatMoney(cb.insurance.types.health.total);
+
+    document.getElementById('insLifeMonth').textContent = formatMoney(cb.insurance.types.life.monthly);
+    document.getElementById('insLifeTotal').textContent = formatMoney(cb.insurance.types.life.total);
+
+    document.getElementById('insVehMonth').textContent = formatMoney(cb.insurance.types.vehicle.monthly);
+    document.getElementById('insVehTotal').textContent = formatMoney(cb.insurance.types.vehicle.total);
+
+    document.getElementById('insHomeMonth').textContent = formatMoney(cb.insurance.types.home.monthly);
+    document.getElementById('insHomeTotal').textContent = formatMoney(cb.insurance.types.home.total);
+
+    // Shopping Hub
+    document.getElementById('shDaily').textContent = formatMoney(cb.shopping.daily);
+    document.getElementById('shWeekly').textContent = formatMoney(cb.shopping.weekly);
+    document.getElementById('shMonthly').textContent = formatMoney(cb.shopping.monthly);
+    document.getElementById('shTotal').textContent = formatMoney(cb.shopping.total);
+    document.getElementById('shCountNote').textContent = `${cb.shopping.count} shopping ${cb.shopping.count === 1 ? 'entry' : 'entries'} recorded`;
+  }
+
   function renderAll() {
     renderKpis();
+    renderCategoryBoxes();
     renderSpendPlan();
     renderPeriodStrip();
     renderChart();
@@ -805,7 +904,7 @@
     }
   }
 
-  function openExpenseModal({ mode = 'create', expense = null, groceryPreset = false, futurePreset = false, salaryPreset = false } = {}) {
+  function openExpenseModal({ mode = 'create', expense = null, groceryPreset = false, futurePreset = false, salaryPreset = false, defaultCategoryOverride = null } = {}) {
     const modal = document.getElementById('expenseModal');
     const errorEl = document.getElementById('expenseFormError');
     errorEl.classList.add('hidden');
@@ -823,7 +922,7 @@
     const defaultDate = futurePreset ? shiftDate(state.referenceDate, 7) : state.referenceDate;
     const defaultCategory = expense
       ? expense.category
-      : (salaryPreset ? 'salary' : (groceryPreset ? 'groceries' : (futurePreset ? 'future' : 'daily')));
+      : (defaultCategoryOverride || (salaryPreset ? 'salary' : (groceryPreset ? 'groceries' : (futurePreset ? 'future' : 'daily'))));
 
     document.getElementById('txTypeInput').value = txType;
     populateModalCategorySelect(txType, defaultCategory);
@@ -915,7 +1014,7 @@
     }
 
     const lockScreen = document.getElementById('lockScreen');
-    const isUnlocked = sessionStorage.getItem('hl-unlocked') === 'true';
+    const isUnlocked = Boolean(getSessionToken());
     if (lockEnabled && !isUnlocked) {
       document.getElementById('unlockFingerprintBtn').classList.toggle('hidden', !sec.fingerprintEnabled);
       document.getElementById('unlockPinForm').classList.toggle('hidden', !sec.hasPin);
@@ -925,8 +1024,11 @@
     }
   }
 
-  function lockWorkspaceNow() {
-    sessionStorage.removeItem('hl-unlocked');
+  async function lockWorkspaceNow() {
+    try {
+      await apiRequest('/api/security/logout', { method: 'POST' });
+    } catch { /* ignore */ }
+    setSessionToken('');
     closeSettingsModal();
     syncSecurityUi();
   }
@@ -936,7 +1038,10 @@
     document.getElementById('accountNameInput').value = acct.accountName || 'Primary Household Bank';
     document.getElementById('accountHolderInput').value = acct.accountHolderName || '';
     document.getElementById('bankNameInput').value = acct.bankName || '';
-    document.getElementById('accountNumberInput').value = acct.accountNumber || '';
+    document.getElementById('accountNumberInput').value = '';
+    document.getElementById('accountNumberInput').placeholder = acct.accountNumberMasked && acct.accountNumberMasked !== 'Not set'
+      ? `Saved (${acct.accountNumberMasked}) — type to change`
+      : 'e.g., 123456789012';
     document.getElementById('ifscInput').value = acct.ifscCode || '';
     document.getElementById('ownerUpiInput').value = acct.upiId || '';
     document.getElementById('openingBalanceInput').value = acct.openingBalance ?? 0;
@@ -1360,7 +1465,7 @@
           body: JSON.stringify({ pin })
         });
         state.settings = res.settings;
-        sessionStorage.setItem('hl-unlocked', 'true');
+        setSessionToken(res.sessionToken);
         document.getElementById('newPinInput').value = '';
         feedback.textContent = 'Security PIN saved and app lock enabled.';
         syncSecurityUi();
@@ -1402,7 +1507,7 @@
           body: JSON.stringify({ credentialId })
         });
         state.settings = res.settings;
-        sessionStorage.setItem('hl-unlocked', 'true');
+        setSessionToken(res.sessionToken);
         feedback.textContent = 'Fingerprint / Biometric lock registered successfully.';
         syncSecurityUi();
         showToast('Fingerprint lock enabled');
@@ -1414,7 +1519,7 @@
     document.getElementById('disableSecurityBtn').addEventListener('click', async () => {
       const res = await apiRequest('/api/security/disable', { method: 'POST' });
       state.settings = res.settings;
-      sessionStorage.removeItem('hl-unlocked');
+      setSessionToken('');
       document.getElementById('securityFeedback').textContent = 'Security lock disabled.';
       syncSecurityUi();
       showToast('Security lock disabled');
@@ -1435,8 +1540,13 @@
             timeout: 60000
           }
         });
-        sessionStorage.setItem('hl-unlocked', 'true');
+        const verifyRes = await apiRequest('/api/security/verify-fingerprint', {
+          method: 'POST',
+          body: JSON.stringify({ credentialId: credId })
+        });
+        setSessionToken(verifyRes.sessionToken);
         syncSecurityUi();
+        await loadDashboard();
         showToast('Unlocked with fingerprint');
       } catch (err) {
         errBox.textContent = err.message || 'Fingerprint check failed. Try PIN unlock.';
@@ -1451,13 +1561,14 @@
       errBox.classList.add('hidden');
       const pin = document.getElementById('unlockPinInput').value.trim();
       try {
-        await apiRequest('/api/security/verify-pin', {
+        const res = await apiRequest('/api/security/verify-pin', {
           method: 'POST',
           body: JSON.stringify({ pin })
         });
         document.getElementById('unlockPinInput').value = '';
-        sessionStorage.setItem('hl-unlocked', 'true');
+        setSessionToken(res.sessionToken);
         syncSecurityUi();
+        await loadDashboard();
         showToast('Workspace unlocked');
       } catch (err) {
         errBox.textContent = err.message || 'Incorrect PIN.';
@@ -1642,6 +1753,56 @@
       }
     });
 
+    // Separate Category Box actions (+ Add, Pay UPI, Filter)
+    document.getElementById('categoryBoxesSection').addEventListener('click', (e) => {
+      const addBtn = e.target.closest('[data-box-add]');
+      if (addBtn) {
+        const cat = addBtn.dataset.boxAdd;
+        const isGroc = addBtn.dataset.groceryPreset === 'true';
+        openExpenseModal({ mode: 'create', groceryPreset: isGroc, defaultCategoryOverride: cat });
+        return;
+      }
+      const upiBtn = e.target.closest('[data-box-upi]');
+      if (upiBtn) {
+        openUpiModal({
+          category: upiBtn.dataset.boxUpi,
+          title: upiBtn.dataset.upiLabel || 'UPI Payment',
+          pa: upiBtn.dataset.upiVpa || ''
+        });
+        return;
+      }
+      const filterBtn = e.target.closest('[data-filter-cat]');
+      if (filterBtn) {
+        setActivePeriodTab('monthly');
+        state.categoryFilter = filterBtn.dataset.filterCat;
+        loadDashboard().then(() => {
+          document.getElementById('ledgerSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+    });
+
+    // Install as App modal & PWA prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state.deferredInstallPrompt = e;
+    });
+
+    document.getElementById('installAppBtn').addEventListener('click', async () => {
+      if (state.deferredInstallPrompt) {
+        state.deferredInstallPrompt.prompt();
+        await state.deferredInstallPrompt.userChoice;
+        state.deferredInstallPrompt = null;
+        return;
+      }
+      document.getElementById('installModal').classList.remove('hidden');
+    });
+    document.getElementById('closeInstallModalBtn').addEventListener('click', () => {
+      document.getElementById('installModal').classList.add('hidden');
+    });
+    document.getElementById('closeInstallDoneBtn').addEventListener('click', () => {
+      document.getElementById('installModal').classList.add('hidden');
+    });
+
     document.getElementById('loadSampleBtn').addEventListener('click', async () => {
       await apiRequest('/api/seed', { method: 'POST' });
       closeSettingsModal();
@@ -1657,10 +1818,25 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  async function bootstrapApp() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
     bindEvents();
-    loadDashboard().catch((err) => {
+    try {
+      const secStatus = await apiRequest('/api/security/status');
+      state.settings.security = secStatus.security || {};
+      if (!secStatus.unlocked) {
+        syncSecurityUi();
+        return;
+      }
+      await loadDashboard();
+    } catch (err) {
       showToast(err.message || 'Failed to load dashboard');
-    });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    bootstrapApp();
   });
 })();
