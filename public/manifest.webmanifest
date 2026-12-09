@@ -4,8 +4,8 @@
   "description": "House expense, grocery calculator, salary, insurance, travel, and AI planner",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f2f5f1",
-  "theme_color": "#092c26",
+  "background_color": "#f4f6ff",
+  "theme_color": "#1e1b4b",
   "icons": [
     {
       "src": "/icon.svg",

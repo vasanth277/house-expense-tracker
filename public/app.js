@@ -293,77 +293,29 @@
       el.textContent = state.settings.currency || '₹';
     });
 
-    // Salary & Net Savings
+    // Salary & Net Savings (inside Box 1)
     const inc = s.monthly.incomeTotal || 0;
     const net = s.monthly.netBalance || 0;
     const savRate = s.monthly.savingsRatePercent || 0;
-    document.getElementById('savingsRateLabel').textContent = `${savRate}% saved`;
     document.getElementById('salaryTotalValue').textContent = formatMoney(inc);
-    document.getElementById('salaryMeta').textContent = `Net balance left: ${formatMoney(net)}`;
-    const spentPctOfIncome = inc > 0 ? Math.min(Math.round((s.monthly.total / inc) * 100), 100) : 0;
-    const salFill = document.getElementById('salaryProgressFill');
-    salFill.style.width = `${spentPctOfIncome}%`;
-    salFill.classList.toggle('is-over', net < 0);
-    document.getElementById('salaryFoot').textContent =
-      `Insurance: ${formatMoney(s.monthly.insuranceTotal || 0)} · SIP/Savings: ${formatMoney(s.monthly.savingsTotal || 0)}`;
+    document.getElementById('salaryMeta').textContent = `Net left: ${formatMoney(net)} (${savRate}% saved)`;
 
-    // Daily
-    document.getElementById('dailyDateLabel').textContent = formatDisplayDate(s.daily.date);
-    document.getElementById('dailyTotalValue').textContent = formatMoney(s.daily.total);
-    document.getElementById('dailyMeta').textContent =
-      `${s.daily.count} entries · Small ${formatMoney(s.daily.pettyTotal || 0)}`;
-    updateProgress(
-      document.getElementById('dailyProgressFill'),
-      document.getElementById('dailyBudgetFoot'),
-      s.daily,
-      'Daily budget'
-    );
+    // Budget hints inside Box 1
+    const fmtBudgetHint = (stats, label) => {
+      if (!stats.budget || stats.budget <= 0) return `${label}: No limit`;
+      if (stats.percentUsed > 100) return `Over by ${formatMoney(Math.abs(stats.remaining))}`;
+      return `${formatMoney(stats.remaining)} left (${stats.percentUsed}%)`;
+    };
+    document.getElementById('dailyBudgetFoot').textContent = fmtBudgetHint(s.daily, 'Daily');
+    document.getElementById('weeklyBudgetFoot').textContent = fmtBudgetHint(s.weekly, 'Weekly');
+    document.getElementById('monthlyBudgetFoot').textContent = fmtBudgetHint(s.monthly, 'Monthly');
 
-    // Weekly
-    document.getElementById('weeklyRangeLabel').textContent =
-      `${formatDisplayDate(s.weekly.start)} – ${formatDisplayDate(s.weekly.end)}`;
-    document.getElementById('weeklyTotalValue').textContent = formatMoney(s.weekly.total);
-    document.getElementById('weeklyMeta').textContent =
-      `Avg ${formatMoney(s.weekly.dailyAverage)}/day · Small ${formatMoney(s.weekly.pettyTotal || 0)}`;
-    updateProgress(
-      document.getElementById('weeklyProgressFill'),
-      document.getElementById('weeklyBudgetFoot'),
-      s.weekly,
-      'Weekly budget'
-    );
-
-    // Monthly
-    document.getElementById('monthlyLabel').textContent = formatMonthName(s.monthly.year, s.monthly.month);
-    document.getElementById('monthlyTotalValue').textContent = formatMoney(s.monthly.total);
-    document.getElementById('monthlyMeta').textContent =
-      `Proj ${formatMoney(s.monthly.projectedTotal)} · Bills ${formatMoney(s.monthly.utilitiesTotal || 0)}`;
-    updateProgress(
-      document.getElementById('monthlyProgressFill'),
-      document.getElementById('monthlyBudgetFoot'),
-      s.monthly,
-      'Monthly budget'
-    );
-
-    // Grocery Monthly
-    document.getElementById('groceryShareLabel').textContent = `${s.monthly.grocerySharePercent}% of month`;
-    document.getElementById('groceryTotalValue').textContent = formatMoney(s.monthly.groceryTotal);
-    document.getElementById('groceryMeta').textContent =
-      `Travel ${formatMoney(s.monthly.travelTotal || 0)} · Other ${formatMoney(s.monthly.nonGroceryTotal)}`;
-    updateProgress(
-      document.getElementById('groceryProgressFill'),
-      document.getElementById('groceryBudgetFoot'),
-      s.monthly.groceryBudget,
-      'Grocery budget'
-    );
-
-    // Future Planned
+    // Future Planned (inside Box 6)
     const future = s.future || { total: 0, count: 0, next7DaysTotal: 0, next30DaysTotal: 0 };
     document.getElementById('futureCountLabel').textContent = `${future.count} planned`;
+    document.getElementById('futureNext7Value').textContent = formatMoney(future.next7DaysTotal);
+    document.getElementById('futureNext30Value').textContent = formatMoney(future.next30DaysTotal);
     document.getElementById('futureTotalValue').textContent = formatMoney(future.total);
-    document.getElementById('futureMeta').textContent = `Next 7 days: ${formatMoney(future.next7DaysTotal)}`;
-    const futureRatio = s.monthly.budget > 0 ? Math.min(Math.round((future.total / s.monthly.budget) * 100), 100) : (future.total > 0 ? 100 : 0);
-    document.getElementById('futureProgressFill').style.width = `${futureRatio}%`;
-    document.getElementById('futureFoot').textContent = `Next 30 days: ${formatMoney(future.next30DaysTotal)}`;
   }
 
   function renderPeriodStrip() {
@@ -1341,6 +1293,8 @@
 
     // Modals open/close
     document.getElementById('openSalaryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', salaryPreset: true }));
+    document.getElementById('boxAddSalaryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', salaryPreset: true }));
+    document.getElementById('boxPlanFutureBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', futurePreset: true }));
     document.getElementById('openExpenseBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
     document.getElementById('openGroceryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', groceryPreset: true }));
     document.getElementById('emptyAddBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
