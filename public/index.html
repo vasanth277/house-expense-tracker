@@ -73,8 +73,8 @@
           <span data-i18n="navReports">Reports &amp; Charts</span>
         </button>
         <button type="button" class="nav-link" data-nav="ai">
-          <span class="nav-icon" aria-hidden="true">✦</span>
-          <span data-i18n="navAi">AI Helper</span>
+          <span class="nav-icon" aria-hidden="true">🤖</span>
+          <span data-i18n="navAi">AI Assistant</span>
         </button>
         <button type="button" class="nav-link" data-nav="backup">
           <span class="nav-icon" aria-hidden="true">💾</span>
@@ -163,6 +163,7 @@
                 <button type="button" class="more-dropdown-item" id="openSalaryBtn" data-i18n="addSalary">+ Add Salary</button>
                 <button type="button" class="more-dropdown-item" id="openGroceryBtn" data-i18n="groceryBill">+ Grocery Bill</button>
                 <button type="button" class="more-dropdown-item" id="openTopOnlineOrderBtn">🛒 + Online Shopping Items</button>
+                <button type="button" class="more-dropdown-item" id="openTopAiChatBtn">🤖 AI Chatbot Assistant</button>
                 <button type="button" class="more-dropdown-item" id="openSettingsBtn" data-i18n="budgetsBtn">⚙ Settings &amp; Manual</button>
                 <button type="button" class="more-dropdown-item" id="openBackupModalBtn">💾 Backup &amp; Restore</button>
                 <a class="more-dropdown-item" id="exportCsvLink" href="/api/export.csv" data-i18n="exportCsv">📄 Export CSV</a>
@@ -713,43 +714,16 @@
         </div>
       </section>
 
-      <!-- AI Assistant & Smart Insights Panel -->
-      <section class="panel ai-panel" id="aiSection" aria-label="AI Financial Advisor">
-        <div class="ai-panel-grid">
+      <!-- AI Smart Insights Panel -->
+      <section class="panel ai-panel" id="aiSection" aria-label="AI Cash-Flow Insights">
+        <div class="panel-header">
           <div>
-            <div class="panel-header">
-              <div>
-                <h2 class="panel-title">✨ AI Cash-Flow &amp; Expense Insights</h2>
-                <p class="panel-subtitle">Automated analysis of salary, insurance, bills, small expenses, groceries, travel &amp; future plans</p>
-              </div>
-            </div>
-            <div class="insights-grid" id="aiInsightsContainer"></div>
+            <h2 class="panel-title">✨ AI Cash-Flow &amp; Expense Insights</h2>
+            <p class="panel-subtitle">Automated analysis of salary, insurance, bills, small expenses, groceries, travel &amp; future plans</p>
           </div>
-
-          <div class="ai-chat-box">
-            <div class="panel-header">
-              <div>
-                <h2 class="panel-title">Ask VittaNest AI</h2>
-                <p class="panel-subtitle">Ask about salary, net savings, insurance, bills, or type an entry to parse</p>
-              </div>
-            </div>
-            <div class="ai-prompt-chips">
-              <button type="button" class="chip" data-ai-prompt="How should I spend my available account balance?">Spend plan?</button>
-              <button type="button" class="chip" data-ai-prompt="What is my salary and net balance?">Salary &amp; net?</button>
-              <button type="button" class="chip" data-ai-prompt="How much did I pay for insurance?">Insurance?</button>
-              <button type="button" class="chip" data-ai-prompt="How much did I spend on small expenses?">Small expenses?</button>
-              <button type="button" class="chip" data-ai-prompt="What is my current bill and utilities total?">Current bill?</button>
-              <button type="button" class="chip" data-ai-prompt="What are my future planned expenses?">Future plans?</button>
-            </div>
-            <form id="aiChatForm" class="ai-chat-form">
-              <input type="text" id="aiChatInput" placeholder="Ask AI anything about salary, insurance, or expenses..." />
-              <button type="submit" class="btn btn-primary btn-sm">Ask AI</button>
-            </form>
-            <div class="ai-reply-box" id="aiReplyBox">
-              <span class="panel-subtitle">Ask a question above or click a prompt chip for instant AI insights.</span>
-            </div>
-          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="openAiChatbotFromInsightsBtn">🤖 Open AI Assistant</button>
         </div>
+        <div class="insights-grid insights-grid-4" id="aiInsightsContainer"></div>
       </section>
 
       <!-- Transactions Ledger -->
@@ -799,11 +773,52 @@
       </section>
     </main>
 
-    <!-- Floating AI Helper Launcher (Sri Vinayaga Finance style) -->
-    <button type="button" class="floating-ai-btn" id="floatingAiBtn" title="Jump to AI Helper">
-      <span>✦</span>
-      <span>AI Helper</span>
+    <!-- Floating AI Chatbot Assistant Launcher -->
+    <button type="button" class="floating-ai-btn" id="floatingAiBtn" title="Open VittaNest AI Assistant" aria-haspopup="dialog" aria-expanded="false">
+      <span class="floating-ai-avatar" aria-hidden="true">🤖</span>
+      <span class="floating-ai-label">AI Assistant</span>
     </button>
+
+    <!-- Interactive Chatbot AI Assistant Widget -->
+    <section class="ai-chatbot-widget hidden" id="aiChatbotWindow" role="dialog" aria-modal="false" aria-labelledby="aiChatbotTitle">
+      <header class="chatbot-header">
+        <div class="chatbot-identity">
+          <div class="chatbot-avatar" aria-hidden="true">🤖</div>
+          <div>
+            <h3 id="aiChatbotTitle">VittaNest AI Assistant</h3>
+            <p class="chatbot-status"><span class="status-dot" aria-hidden="true"></span> Online · Private On-Device Finance Bot</p>
+          </div>
+        </div>
+        <div class="chatbot-header-actions">
+          <button type="button" class="chatbot-icon-btn" id="resetAiChatBtn" title="New conversation" aria-label="New conversation">&#8635;</button>
+          <button type="button" class="chatbot-icon-btn" id="closeAiChatBtn" title="Close AI Assistant" aria-label="Close AI Assistant">&times;</button>
+        </div>
+      </header>
+
+      <div class="chatbot-messages" id="aiChatbotMessages" aria-live="polite"></div>
+
+      <div class="ai-prompt-chips chatbot-chips" id="aiPromptChips">
+        <button type="button" class="chip" data-ai-prompt="How should I spend my available account balance?">💰 Spend plan?</button>
+        <button type="button" class="chip" data-ai-prompt="What is my salary and net balance?">💼 Salary &amp; net?</button>
+        <button type="button" class="chip" data-ai-prompt="How much did I pay for insurance?">🛡️ Insurance?</button>
+        <button type="button" class="chip" data-ai-prompt="What is my current bill and utilities total?">⚡ Current bill?</button>
+        <button type="button" class="chip" data-ai-prompt="How much did I spend on small expenses?">☕ Small expenses?</button>
+        <button type="button" class="chip" data-ai-prompt="What are my future planned expenses?">📅 Future plans?</button>
+      </div>
+
+      <form id="aiChatForm" class="chatbot-composer">
+        <input
+          type="text"
+          id="aiChatInput"
+          autocomplete="off"
+          placeholder='Chat with AI or type "tea 20 and auto 40"...'
+          aria-label="Message AI Assistant"
+        />
+        <button type="submit" class="chatbot-send-btn" id="aiChatSendBtn" title="Send message" aria-label="Send message">
+          <span>&#10148;</span>
+        </button>
+      </form>
+    </section>
 
     <!-- Mobile Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Mobile navigation">
@@ -1347,8 +1362,8 @@
           <div class="settings-section-title">📖 How to Use VittaNest (Complete User Manual)</div>
           <div class="manual-steps-list">
             <div class="manual-step-card">
-              <strong>1. Menu Sidebar &amp; Clean Quick Bar</strong>
-              <p>Tap the top-left <strong>&#9776; Menu</strong> button anytime on phone or desktop to open/close the full navigation drawer (Household, Travel, Insurances, Shopping, Salary, Spend Plan, Charts, AI Helper, Backups &amp; Settings). Use <strong>⚡ Quick Actions</strong> at the top for instant Salary, Grocery, or CSV export without screen clutter.</p>
+              <strong>1. Menu Sidebar, Quick Actions &amp; AI Assistant</strong>
+              <p>Tap top-left <strong>&#9776; Menu</strong> anytime to open the drawer, use <strong>⚡ Quick Actions</strong> for Salary/Grocery/CSV without screen clutter, or tap the floating <strong>🤖 AI Assistant</strong> button to open an interactive chatbot for spend plans, bills, or natural-language expense logging.</p>
             </div>
             <div class="manual-step-card">
               <strong>2. Online Shopping Links &amp; Itemized Purchase History</strong>

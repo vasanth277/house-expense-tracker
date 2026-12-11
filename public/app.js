@@ -25,7 +25,7 @@
     insights: [],
     expenses: [],
     expandedRows: new Set(),
-    pendingAiDrafts: [],
+    chatInFlight: false,
     deferredInstallPrompt: null,
     fingerprintAuthInFlight: false,
     suppressBackgroundLock: false,
@@ -220,6 +220,10 @@
       openBackupModal();
       return;
     }
+    if (navKey === 'ai') {
+      openAiChatbot();
+      return;
+    }
 
     state.workspace = navKey;
     document.querySelectorAll('[data-nav]').forEach((btn) => {
@@ -297,10 +301,6 @@
       loadDashboard().then(() => {
         document.getElementById('analyticsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
-    } else if (navKey === 'ai') {
-      banner.classList.add('hidden');
-      document.getElementById('aiSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      document.getElementById('aiChatInput').focus();
     }
   }
 
@@ -1571,43 +1571,141 @@
     document.getElementById('upiModal').classList.add('hidden');
   }
 
-  async function runAiChat(question) {
-    const replyBox = document.getElementById('aiReplyBox');
-    replyBox.innerHTML = '<span class="panel-subtitle">Thinking...</span>';
+  function formatChatTimestamp() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
 
-    try {
-      const data = await apiRequest('/api/ai/assist', {
-        method: 'POST',
-        body: JSON.stringify({ question, date: state.referenceDate })
-      });
+  function scrollChatToBottom() {
+    const list = document.getElementById('aiChatbotMessages');
+    if (list) list.scrollTop = list.scrollHeight;
+  }
 
-      state.pendingAiDrafts = Array.isArray(data.drafts) ? data.drafts : [];
-      replyBox.textContent = data.reply || 'No response generated.';
+  function appendChatMessage(role, text, drafts) {
+    const list = document.getElementById('aiChatbotMessages');
+    if (!list) return null;
 
-      if (state.pendingAiDrafts.length > 0) {
-        const actionWrap = document.createElement('div');
-        actionWrap.className = 'ai-draft-actions';
-        const saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'btn btn-primary btn-sm';
-        saveBtn.textContent = `Save ${state.pendingAiDrafts.length} Parsed Entry(s)`;
-        saveBtn.addEventListener('click', async () => {
-          for (const draft of state.pendingAiDrafts) {
+    const msgEl = document.createElement('div');
+    msgEl.className = `chat-msg ${role === 'user' ? 'user' : 'bot'}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble';
+    bubble.textContent = text;
+
+    if (role !== 'user' && Array.isArray(drafts) && drafts.length > 0) {
+      const actionWrap = document.createElement('div');
+      actionWrap.className = 'ai-draft-actions';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn btn-primary btn-xs';
+      saveBtn.textContent = `Save ${drafts.length} Parsed Entry(s)`;
+      const draftsToSave = drafts.slice();
+      saveBtn.addEventListener('click', async () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+        try {
+          for (const draft of draftsToSave) {
             await apiRequest('/api/expenses', {
               method: 'POST',
               body: JSON.stringify(draft)
             });
           }
-          state.pendingAiDrafts = [];
+          saveBtn.textContent = 'Saved ✓';
           showToast('AI parsed entry(s) saved');
-          replyBox.textContent = 'Saved to your ledger!';
+          appendChatMessage('bot', `Done! Saved ${draftsToSave.length} ${draftsToSave.length > 1 ? 'entries' : 'entry'} to your ledger.`);
           await loadDashboard();
-        });
-        actionWrap.appendChild(saveBtn);
-        replyBox.appendChild(actionWrap);
-      }
+        } catch (err) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = `Save ${draftsToSave.length} Parsed Entry(s)`;
+          appendChatMessage('bot', err.message || 'Could not save entry.');
+        }
+      });
+      actionWrap.appendChild(saveBtn);
+      bubble.appendChild(actionWrap);
+    }
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'chat-time';
+    timeEl.textContent = formatChatTimestamp();
+
+    msgEl.appendChild(bubble);
+    msgEl.appendChild(timeEl);
+    list.appendChild(msgEl);
+    scrollChatToBottom();
+    return msgEl;
+  }
+
+  function ensureChatbotWelcome() {
+    const list = document.getElementById('aiChatbotMessages');
+    if (!list || list.children.length > 0) return;
+    appendChatMessage(
+      'bot',
+      'Hi! I am your VittaNest AI Assistant. Ask about your safe balance, salary, current bills, insurance dues, shopping, or type any expense like "tea 20 and auto 40" to log it.'
+    );
+  }
+
+  function openAiChatbot() {
+    const win = document.getElementById('aiChatbotWindow');
+    const launcher = document.getElementById('floatingAiBtn');
+    if (!win) return;
+    ensureChatbotWelcome();
+    win.classList.remove('hidden');
+    if (launcher) launcher.setAttribute('aria-expanded', 'true');
+    scrollChatToBottom();
+    const inputEl = document.getElementById('aiChatInput');
+    if (inputEl) inputEl.focus();
+  }
+
+  function closeAiChatbot() {
+    const win = document.getElementById('aiChatbotWindow');
+    const launcher = document.getElementById('floatingAiBtn');
+    if (win) win.classList.add('hidden');
+    if (launcher) launcher.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleAiChatbot() {
+    const win = document.getElementById('aiChatbotWindow');
+    if (!win) return;
+    if (win.classList.contains('hidden')) {
+      openAiChatbot();
+    } else {
+      closeAiChatbot();
+    }
+  }
+
+  function resetAiChatbot() {
+    const list = document.getElementById('aiChatbotMessages');
+    if (list) list.innerHTML = '';
+    ensureChatbotWelcome();
+  }
+
+  async function runAiChat(question) {
+    const cleanQ = String(question || '').trim();
+    if (!cleanQ || state.chatInFlight) return;
+    openAiChatbot();
+    appendChatMessage('user', cleanQ);
+
+    const list = document.getElementById('aiChatbotMessages');
+    const typingEl = document.createElement('div');
+    typingEl.className = 'chat-msg bot';
+    typingEl.innerHTML = '<div class="chat-bubble"><div class="chat-typing-dots" aria-label="AI typing"><span></span><span></span><span></span></div></div>';
+    if (list) {
+      list.appendChild(typingEl);
+      scrollChatToBottom();
+    }
+
+    state.chatInFlight = true;
+    try {
+      const data = await apiRequest('/api/ai/assist', {
+        method: 'POST',
+        body: JSON.stringify({ question: cleanQ, date: state.referenceDate })
+      });
+      typingEl.remove();
+      appendChatMessage('bot', data.reply || 'No response generated.', data.drafts);
     } catch (err) {
-      replyBox.textContent = err.message || 'AI request failed.';
+      typingEl.remove();
+      appendChatMessage('bot', err.message || 'AI request failed.');
+    } finally {
+      state.chatInFlight = false;
     }
   }
 
@@ -1692,7 +1790,18 @@
       applyWorkspaceNav('overview');
     });
 
-    document.getElementById('floatingAiBtn').addEventListener('click', () => applyWorkspaceNav('ai'));
+    document.getElementById('floatingAiBtn').addEventListener('click', () => toggleAiChatbot());
+    document.getElementById('openAiChatbotFromInsightsBtn').addEventListener('click', () => openAiChatbot());
+    document.getElementById('closeAiChatBtn').addEventListener('click', () => closeAiChatbot());
+    document.getElementById('resetAiChatBtn').addEventListener('click', () => resetAiChatbot());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const chatWin = document.getElementById('aiChatbotWindow');
+        if (chatWin && !chatWin.classList.contains('hidden')) {
+          closeAiChatbot();
+        }
+      }
+    });
 
     const refInput = document.getElementById('referenceDateInput');
     refInput.value = state.referenceDate;
@@ -1819,20 +1928,20 @@
       }
     });
 
-    // AI Advisor Chat
+    // AI Assistant Chatbot
     document.getElementById('aiChatForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const inputEl = document.getElementById('aiChatInput');
       const q = inputEl.value.trim();
       if (!q) return;
+      inputEl.value = '';
       runAiChat(q);
     });
 
-    document.querySelectorAll('.ai-prompt-chips .chip').forEach((chip) => {
+    document.querySelectorAll('#aiPromptChips .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const prompt = chip.dataset.aiPrompt;
-        document.getElementById('aiChatInput').value = prompt;
-        runAiChat(prompt);
+        if (prompt) runAiChat(prompt);
       });
     });
 
@@ -1864,6 +1973,7 @@
     document.getElementById('openExpenseBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
     document.getElementById('openGroceryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', groceryPreset: true }));
     document.getElementById('openTopOnlineOrderBtn')?.addEventListener('click', () => openExpenseModal({ mode: 'create', shoppingPreset: true, defaultCategoryOverride: 'online_shopping' }));
+    document.getElementById('openTopAiChatBtn')?.addEventListener('click', () => openAiChatbot());
     document.getElementById('emptyAddBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
     document.getElementById('closeExpenseModalBtn').addEventListener('click', closeExpenseModal);
     document.getElementById('cancelExpenseBtn').addEventListener('click', closeExpenseModal);

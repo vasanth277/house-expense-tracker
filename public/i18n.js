@@ -15,7 +15,7 @@
       navSalary: 'Salary & Income',
       navFuture: 'Future Planned',
       navReports: 'Reports & Charts',
-      navAi: 'AI Helper',
+      navAi: 'AI Assistant',
       navSettings: 'Settings & Backup',
       mobileHome: 'Home',
       mobileHousehold: 'House',
