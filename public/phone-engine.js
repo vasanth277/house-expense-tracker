@@ -130,7 +130,20 @@
       { type: 'expense', title: 'Family Health Insurance', category: 'insurance_health', date: twoDaysAgo, amount: 1250, paymentMethod: 'Auto-Debit', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'Term Life Insurance', category: 'insurance_life', date: twoDaysAgo, amount: 600, paymentMethod: 'Auto-Debit', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'Clothes & Store Shopping', category: 'shopping', date: threeDaysAgo, amount: 1490, paymentMethod: 'Card', frequency: 'one-time', status: 'paid' },
-      { type: 'expense', title: 'Amazon Online Household Order', category: 'online_shopping', date: yesterday, amount: 1299, paymentMethod: 'UPI / Bank', frequency: 'one-time', status: 'paid' },
+      {
+        type: 'expense',
+        title: 'Amazon Online Household Order',
+        category: 'online_shopping',
+        storeName: 'Amazon',
+        date: yesterday,
+        paymentMethod: 'UPI / Bank',
+        frequency: 'one-time',
+        status: 'paid',
+        items: [
+          { name: 'Steel Storage Jars', qty: 2, unit: 'set', unitPrice: 450 },
+          { name: 'Microfiber Mop Refill', qty: 1, unit: 'pcs', unitPrice: 399 }
+        ]
+      },
       { type: 'expense', title: 'House Rent & Maintenance', category: 'housing', date: firstOfMonth, amount: 14500, paymentMethod: 'UPI / Bank', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'SIP Mutual Fund Savings', category: 'savings', date: firstOfMonth, amount: 5000, paymentMethod: 'Auto-Debit', frequency: 'monthly', status: 'paid' },
       { type: 'expense', title: 'Planned Weekend Family Trip', category: 'travel', date: inFiveDays, amount: 3500, paymentMethod: 'Card', frequency: 'one-time', status: 'planned' },

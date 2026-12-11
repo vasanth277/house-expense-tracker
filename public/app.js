@@ -755,7 +755,7 @@
         ? `
           <div>
             <button type="button" class="items-toggle-btn" data-action="toggle-items" data-id="${escapeHtml(exp.id)}">
-              ${isExpanded ? 'Hide' : 'View'} ${exp.items.length} grocery ${exp.items.length === 1 ? 'item' : 'items'}
+              ${isExpanded ? 'Hide' : 'View'} ${exp.items.length} ${exp.category === 'online_shopping' || exp.category === 'shopping' ? 'purchased' : ''} ${exp.items.length === 1 ? 'item' : 'items'}
             </button>
             ${isExpanded ? `
               <div class="items-breakdown">
@@ -770,6 +770,8 @@
           </div>
         `
         : '';
+
+      const storeHtml = exp.storeName ? `<span class="cycle-pill">${escapeHtml(exp.storeName)}</span>` : '';
 
       const cycleHtml = exp.frequency && exp.frequency !== 'one-time'
         ? `<span class="cycle-pill">${escapeHtml(exp.frequency)}</span>`
@@ -799,7 +801,7 @@
           </td>
           <td>
             <div>${escapeHtml(exp.paymentMethod || 'UPI / Bank')}</div>
-            <div>${cycleHtml}${statusHtml}</div>
+            <div>${storeHtml}${cycleHtml}${statusHtml}</div>
           </td>
           <td class="text-right amount-cell ${isIncome ? 'income-amount' : ''}">
             ${isIncome ? '+' : ''}${formatMoney(exp.amount)}
@@ -933,7 +935,14 @@
     document.getElementById('shStoreTotal').textContent = formatMoney(cb.shopping.store?.total || 0);
     const onlineCount = cb.shopping.online?.count || 0;
     const storeCount = cb.shopping.store?.count || 0;
-    document.getElementById('shCountNote').textContent = `${onlineCount} online + ${storeCount} store (${cb.shopping.count} total)`;
+    const onlineItemsBought = cb.shopping.online?.itemsPurchasedCount || 0;
+    const storeItemsBought = cb.shopping.store?.itemsPurchasedCount || 0;
+    const totalItemsBought = cb.shopping.itemsPurchasedCount || 0;
+    document.getElementById('shCountNote').textContent = `${onlineCount} online + ${storeCount} store (${totalItemsBought} items bought)`;
+    const onlineItemsEl = document.getElementById('shOnlineItemsNote');
+    if (onlineItemsEl) onlineItemsEl.textContent = `${onlineCount} orders · ${onlineItemsBought} items purchased`;
+    const storeItemsEl = document.getElementById('shStoreItemsNote');
+    if (storeItemsEl) storeItemsEl.textContent = `${storeCount} trips · ${storeItemsBought} items purchased`;
 
     const futureBox = document.querySelector('.cat-hub-future');
     if (futureBox) {
@@ -1107,15 +1116,15 @@
 
   /* -------- Grocery Calculator Rows in Modal -------- */
 
-  function createGroceryRow(item = { name: '', qty: 1, unit: 'kg', unitPrice: '' }) {
+  function createGroceryRow(item = { name: '', qty: 1, unit: 'pcs', unitPrice: '' }) {
     const row = document.createElement('div');
     row.className = 'grocery-row';
     row.innerHTML = `
-      <input type="text" class="g-name" placeholder="Item (e.g., Tomatoes)" value="${escapeHtml(item.name || '')}" />
+      <input type="text" class="g-name" placeholder="Item name (e.g., Shirt / Headphones / Rice)" value="${escapeHtml(item.name || '')}" />
       <input type="number" class="g-qty" step="0.01" min="0.01" value="${item.qty != null ? item.qty : 1}" />
       <select class="g-unit">
-        ${['kg', 'g', 'L', 'ml', 'pcs', 'pack', 'dozen', 'tray', 'bunch']
-          .map((u) => `<option value="${u}" ${u === (item.unit || 'kg') ? 'selected' : ''}>${u}</option>`)
+        ${['pcs', 'set', 'pack', 'box', 'pair', 'kg', 'g', 'L', 'ml', 'dozen', 'tray', 'bunch']
+          .map((u) => `<option value="${u}" ${u === (item.unit || 'pcs') ? 'selected' : ''}>${u}</option>`)
           .join('')}
       </select>
       <input type="number" class="g-price" step="0.01" min="0" placeholder="0.00" value="${item.unitPrice !== '' && item.unitPrice != null ? item.unitPrice : ''}" />
@@ -1174,31 +1183,46 @@
     }
   }
 
-  function openExpenseModal({ mode = 'create', expense = null, groceryPreset = false, futurePreset = false, salaryPreset = false, defaultCategoryOverride = null } = {}) {
+  function syncItemizerPresetsForCategory(cat) {
+    const isShop = cat === 'online_shopping' || cat === 'shopping';
+    document.getElementById('groceryQuickChips')?.classList.toggle('hidden', isShop);
+    document.getElementById('shoppingQuickChips')?.classList.toggle('hidden', !isShop);
+    const titleEl = document.getElementById('itemizerBoxTitle');
+    if (titleEl) {
+      titleEl.textContent = isShop
+        ? 'Shopping Purchase List (Items, Qty & Price)'
+        : 'Item Calculator (All Items, Qty × Price)';
+    }
+  }
+
+  function openExpenseModal({ mode = 'create', expense = null, groceryPreset = false, shoppingPreset = false, futurePreset = false, salaryPreset = false, defaultCategoryOverride = null, storeNameOverride = '' } = {}) {
     const modal = document.getElementById('expenseModal');
     const errorEl = document.getElementById('expenseFormError');
     errorEl.classList.add('hidden');
     errorEl.textContent = '';
 
     const txType = expense ? (expense.type || 'expense') : (salaryPreset ? 'income' : 'expense');
+    const defaultCategory = expense
+      ? expense.category
+      : (defaultCategoryOverride || (salaryPreset ? 'salary' : (shoppingPreset ? 'online_shopping' : (groceryPreset ? 'groceries' : (futurePreset ? 'future' : 'daily')))));
 
     document.getElementById('expenseModalTitle').textContent =
       mode === 'edit'
         ? (txType === 'income' ? 'Edit Salary / Income' : 'Edit Expense')
         : (salaryPreset
           ? 'Add Salary / Income'
-          : (groceryPreset ? 'New Grocery Bill' : (futurePreset ? 'Plan Future Expense' : 'Add House Expense')));
+          : (storeNameOverride ? `Log ${storeNameOverride} Online Order` : (shoppingPreset ? 'Log Online / Store Purchase Items' : (groceryPreset ? 'New Grocery Bill' : (futurePreset ? 'Plan Future Expense' : 'Add House Expense')))));
 
     const defaultDate = futurePreset ? shiftDate(state.referenceDate, 7) : state.referenceDate;
-    const defaultCategory = expense
-      ? expense.category
-      : (defaultCategoryOverride || (salaryPreset ? 'salary' : (groceryPreset ? 'groceries' : (futurePreset ? 'future' : 'daily'))));
 
     document.getElementById('txTypeInput').value = txType;
     populateModalCategorySelect(txType, defaultCategory);
+    syncItemizerPresetsForCategory(defaultCategory);
 
     document.getElementById('expenseIdInput').value = mode === 'edit' && expense ? expense.id : '';
-    document.getElementById('titleInput').value = expense ? expense.title : (salaryPreset ? 'Monthly Salary' : (groceryPreset ? 'Grocery Run' : ''));
+    document.getElementById('titleInput').value = expense
+      ? expense.title
+      : (salaryPreset ? 'Monthly Salary' : (storeNameOverride ? `${storeNameOverride} Online Order` : (shoppingPreset ? 'Online Order Items' : (groceryPreset ? 'Grocery Run' : ''))));
     document.getElementById('dateInput').value = expense ? expense.date : defaultDate;
     document.getElementById('amountInput').value = expense ? expense.amount : '';
     document.getElementById('statusInput').value = expense ? (expense.status || 'paid') : (futurePreset ? 'planned' : 'paid');
@@ -1206,20 +1230,23 @@
       ? expense.paymentMethod
       : (state.settings.preferences?.defaultPaymentMethod || 'UPI / Bank');
     document.getElementById('frequencyInput').value = expense ? expense.frequency : (salaryPreset ? 'monthly' : 'one-time');
+    const storeEl = document.getElementById('storeNameInput');
+    if (storeEl) storeEl.value = expense ? (expense.storeName || '') : (storeNameOverride || '');
     document.getElementById('notesInput').value = expense ? (expense.notes || '') : '';
 
     const rowsContainer = document.getElementById('groceryRowsContainer');
     rowsContainer.innerHTML = '';
 
     const hasItems = txType !== 'income' && expense && Array.isArray(expense.items) && expense.items.length > 0;
-    const shouldItemize = txType !== 'income' && Boolean(hasItems || groceryPreset);
+    const isShopCategory = defaultCategory === 'online_shopping' || defaultCategory === 'shopping';
+    const shouldItemize = txType !== 'income' && Boolean(hasItems || groceryPreset || shoppingPreset || storeNameOverride || isShopCategory);
     document.getElementById('itemizeToggle').checked = shouldItemize;
     document.getElementById('groceryItemsSection').classList.toggle('hidden', !shouldItemize);
 
     if (hasItems) {
       expense.items.forEach((it) => createGroceryRow(it));
     } else if (shouldItemize) {
-      createGroceryRow({ name: '', qty: 1, unit: 'kg', unitPrice: '' });
+      createGroceryRow({ name: '', qty: 1, unit: isShopCategory ? 'pcs' : 'kg', unitPrice: '' });
     }
 
     recalcGroceryTotal();
@@ -1605,14 +1632,59 @@
       settingsLangEl?.addEventListener('change', (e) => syncLang(e.target.value));
     }
 
+    // Sidebar Drawer Open / Close (Mobile Slide-Over & Desktop Collapse)
+    const appSidebar = document.getElementById('appSidebar');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+    const closeMobileDrawer = () => {
+      appSidebar?.classList.remove('is-open');
+      sidebarBackdrop?.classList.add('hidden');
+    };
+    const openMobileDrawer = () => {
+      appSidebar?.classList.add('is-open');
+      sidebarBackdrop?.classList.remove('hidden');
+    };
+    document.getElementById('mobileSidebarToggleBtn')?.addEventListener('click', () => {
+      if (appSidebar?.classList.contains('is-open')) closeMobileDrawer();
+      else openMobileDrawer();
+    });
+    document.getElementById('desktopSidebarToggleBtn')?.addEventListener('click', () => {
+      if (window.innerWidth <= 960) {
+        openMobileDrawer();
+      } else {
+        document.body.classList.toggle('sidebar-collapsed');
+      }
+    });
+    document.getElementById('sidebarCloseBtn')?.addEventListener('click', closeMobileDrawer);
+    sidebarBackdrop?.addEventListener('click', closeMobileDrawer);
+
+    // Clean Quick Actions Dropdown (top header)
+    const topMoreBtn = document.getElementById('topMoreMenuBtn');
+    const topMoreDropdown = document.getElementById('topMoreDropdown');
+    topMoreBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = topMoreDropdown.classList.contains('hidden');
+      topMoreDropdown.classList.toggle('hidden', !willOpen);
+      topMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (topMoreDropdown && !topMoreDropdown.classList.contains('hidden') && !e.target.closest('.more-menu-wrap')) {
+        topMoreDropdown.classList.add('hidden');
+        topMoreBtn?.setAttribute('aria-expanded', 'false');
+      }
+    });
+    topMoreDropdown?.addEventListener('click', () => {
+      topMoreDropdown.classList.add('hidden');
+      topMoreBtn?.setAttribute('aria-expanded', 'false');
+    });
+
     // Sidebar & Mobile Bottom Nav + Brand home click
     document.querySelectorAll('.brand').forEach((el) => {
       el.style.cursor = 'pointer';
-      el.addEventListener('click', () => applyWorkspaceNav('overview'));
+      el.addEventListener('click', () => { closeMobileDrawer(); applyWorkspaceNav('overview'); });
     });
 
     document.querySelectorAll('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => applyWorkspaceNav(btn.dataset.nav));
+      btn.addEventListener('click', () => { closeMobileDrawer(); applyWorkspaceNav(btn.dataset.nav); });
     });
 
     document.getElementById('resetWorkspaceBtn').addEventListener('click', () => {
@@ -1791,18 +1863,21 @@
     document.getElementById('boxPlanFutureBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', futurePreset: true }));
     document.getElementById('openExpenseBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
     document.getElementById('openGroceryBtn').addEventListener('click', () => openExpenseModal({ mode: 'create', groceryPreset: true }));
+    document.getElementById('openTopOnlineOrderBtn')?.addEventListener('click', () => openExpenseModal({ mode: 'create', shoppingPreset: true, defaultCategoryOverride: 'online_shopping' }));
     document.getElementById('emptyAddBtn').addEventListener('click', () => openExpenseModal({ mode: 'create' }));
     document.getElementById('closeExpenseModalBtn').addEventListener('click', closeExpenseModal);
     document.getElementById('cancelExpenseBtn').addEventListener('click', closeExpenseModal);
 
     document.getElementById('txTypeInput').addEventListener('change', (e) => {
       populateModalCategorySelect(e.target.value);
+      syncItemizerPresetsForCategory(document.getElementById('categoryInput').value);
     });
 
     document.getElementById('categoryInput').addEventListener('change', (e) => {
       if (e.target.value === 'future') {
         document.getElementById('statusInput').value = 'planned';
       }
+      syncItemizerPresetsForCategory(e.target.value);
     });
 
     document.getElementById('openBackupModalBtn').addEventListener('click', openBackupModal);
@@ -2289,6 +2364,7 @@
           status: document.getElementById('statusInput').value,
           paymentMethod: document.getElementById('paymentInput').value,
           frequency: document.getElementById('frequencyInput').value,
+          storeName: document.getElementById('storeNameInput')?.value.trim() || '',
           notes: document.getElementById('notesInput').value.trim(),
           items
         };
@@ -2556,11 +2632,22 @@
     });
 
     document.getElementById('categoryBoxesSection').addEventListener('click', (e) => {
+      const shopLogBtn = e.target.closest('[data-shop-log]');
+      if (shopLogBtn) {
+        openExpenseModal({
+          mode: 'create',
+          shoppingPreset: true,
+          defaultCategoryOverride: 'online_shopping',
+          storeNameOverride: shopLogBtn.dataset.shopLog || 'Online Store'
+        });
+        return;
+      }
       const addBtn = e.target.closest('[data-box-add]');
       if (addBtn) {
         const cat = addBtn.dataset.boxAdd;
         const isGroc = addBtn.dataset.groceryPreset === 'true';
-        openExpenseModal({ mode: 'create', groceryPreset: isGroc, defaultCategoryOverride: cat });
+        const isShop = addBtn.dataset.shoppingPreset === 'true';
+        openExpenseModal({ mode: 'create', groceryPreset: isGroc, shoppingPreset: isShop, defaultCategoryOverride: cat });
         return;
       }
       const upiBtn = e.target.closest('[data-box-upi]');

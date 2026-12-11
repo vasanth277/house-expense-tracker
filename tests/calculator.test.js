@@ -218,7 +218,17 @@ test('buildCategoryBoxesSummary separates Household, Travel, Insurance types, an
     { id: '5', type: 'expense', category: 'insurance_health', title: 'Health', date: '2026-12-02', amount: 1100, status: 'paid' },
     { id: '6', type: 'expense', category: 'insurance_vehicle', title: 'Bike Ins', date: '2026-12-03', amount: 900, status: 'paid' },
     { id: '7', type: 'expense', category: 'shopping', title: 'Shoes', date: '2026-12-09', amount: 1800, status: 'paid' },
-    { id: '8', type: 'expense', category: 'online_shopping', title: 'Amazon Order', date: '2026-12-09', amount: 1200, status: 'paid' }
+    {
+      id: '8',
+      type: 'expense',
+      category: 'online_shopping',
+      storeName: 'Amazon',
+      title: 'Amazon Order',
+      date: '2026-12-09',
+      amount: 1200,
+      status: 'paid',
+      items: [{ name: 'Earphones', qty: 2, unit: 'pcs', unitPrice: 600, lineTotal: 1200 }]
+    }
   ];
   const boxes = buildCategoryBoxesSummary(entries, '2026-12-09');
   assert.equal(boxes.household.groceries.monthly, 400);
@@ -231,9 +241,24 @@ test('buildCategoryBoxesSummary separates Household, Travel, Insurance types, an
   assert.equal(boxes.insurance.types.vehicle.monthly, 900);
   assert.equal(boxes.insurance.monthly, 2000);
   assert.equal(boxes.shopping.online.daily, 1200);
+  assert.equal(boxes.shopping.online.itemsPurchasedCount, 2);
   assert.equal(boxes.shopping.store.daily, 1800);
   assert.equal(boxes.shopping.daily, 3000);
   assert.equal(boxes.overall.total, 19020);
+
+  const validatedShop = validateExpenseInput({
+    title: 'Flipkart Order',
+    category: 'online_shopping',
+    storeName: 'Flipkart',
+    date: '2026-12-09',
+    items: [
+      { name: 'Shirt', qty: 2, unit: 'pcs', unitPrice: 500 },
+      { name: 'Watch', qty: 1, unit: 'pcs', unitPrice: 900 }
+    ]
+  });
+  assert.equal(validatedShop.storeName, 'Flipkart');
+  assert.equal(validatedShop.amount, 1900);
+  assert.equal(validatedShop.items.length, 2);
 
   const hhOnly = filterExpenses(entries, { period: 'monthly', date: '2026-12-09', category: 'group:household' });
   assert.equal(hhOnly.length, 3);

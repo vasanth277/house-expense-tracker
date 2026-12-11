@@ -14,14 +14,16 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Deep Forest Sidebar (Sri Vinayaga Finance Style) -->
-    <aside class="sidebar">
+    <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
+    <!-- VittaNest Collapsible / Drawer Sidebar -->
+    <aside class="sidebar" id="appSidebar">
       <div class="brand">
         <img src="icons/icon-192.png" alt="VittaNest" class="brand-logo-img" />
         <span class="brand-copy">
           <span class="brand-name">VittaNest</span>
           <span class="brand-caption" data-i18n="brandCaption">SMART HOUSEHOLD FINANCE VAULT</span>
         </span>
+        <button type="button" class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close menu">&times;</button>
       </div>
 
       <label class="language-switcher">
@@ -105,12 +107,15 @@
 
     <!-- Mobile Header -->
     <header class="mobile-header">
-      <div class="brand">
-        <img src="icons/icon-192.png" alt="VittaNest" class="brand-logo-img" />
-        <span class="brand-copy">
-          <span class="brand-name">VittaNest</span>
-          <span class="brand-caption" data-i18n="brandCaption">FINANCE VAULT · v2.0</span>
-        </span>
+      <div class="mobile-brand-wrap">
+        <button type="button" class="menu-toggle-btn" id="mobileSidebarToggleBtn" aria-label="Open menu drawer">&#9776;</button>
+        <div class="brand">
+          <img src="icons/icon-192.png" alt="VittaNest" class="brand-logo-img" />
+          <span class="brand-copy">
+            <span class="brand-name">VittaNest</span>
+            <span class="brand-caption" data-i18n="brandCaption">FINANCE VAULT · v2.0</span>
+          </span>
+        </div>
       </div>
       <div class="mobile-header-actions">
         <select id="mobileLanguageSelect" class="mobile-lang-select" aria-label="Select language">
@@ -128,7 +133,10 @@
     <main class="content">
       <header class="page-heading">
         <div>
-          <div class="eyebrow" data-i18n="eyebrow">VITTANEST · PRIVATE FINANCE VAULT v2.0</div>
+          <div class="heading-eyebrow-row">
+            <button type="button" class="menu-toggle-btn desktop-sidebar-btn" id="desktopSidebarToggleBtn" title="Toggle Sidebar Menu" aria-label="Toggle sidebar menu">&#9776;</button>
+            <div class="eyebrow" data-i18n="eyebrow">VITTANEST · PRIVATE FINANCE VAULT v2.0</div>
+          </div>
           <h1 class="page-title" data-i18n="pageTitle">Household Finance Overview</h1>
           <p class="page-subtitle" data-i18n="pageSubtitle">
             Track daily, weekly &amp; monthly expenses, itemized groceries, salary, current bills, insurance, travel, and future plans.
@@ -144,16 +152,22 @@
             <button type="button" class="btn btn-ghost btn-xs" id="todayBtn">Today</button>
           </div>
 
-          <div class="action-buttons">
-            <button type="button" class="btn btn-upi" id="openUpiModalBtn" data-i18n="payUpiBtn">Pay via UPI</button>
-            <button type="button" class="btn btn-income" id="openSalaryBtn" data-i18n="addSalary">+ Add Salary</button>
-            <button type="button" class="btn btn-secondary" id="openGroceryBtn" data-i18n="groceryBill">+ Grocery Bill</button>
+          <div class="action-buttons simple-actions-bar">
             <button type="button" class="btn btn-primary" id="openExpenseBtn" data-i18n="addExpense">+ Add Expense</button>
-            <button type="button" class="btn btn-ghost" id="openSettingsBtn" data-i18n="budgetsBtn">Account, Budgets &amp; Lock</button>
-            <button type="button" class="btn btn-secondary" id="openBackupModalBtn">💾 Backup</button>
+            <button type="button" class="btn btn-upi" id="openUpiModalBtn" data-i18n="payUpiBtn">Pay via UPI</button>
             <button type="button" class="btn btn-ghost" id="togglePrivacyMaskBtn" title="Hide or show monetary amounts">👁️ Hide Amounts</button>
             <button type="button" class="btn btn-ghost hidden" id="headerLockBtn" title="Lock Workspace">🔒 Lock</button>
-            <a class="btn btn-ghost" id="exportCsvLink" href="/api/export.csv" data-i18n="exportCsv">Export CSV</a>
+            <div class="more-menu-wrap">
+              <button type="button" class="btn btn-secondary" id="topMoreMenuBtn" aria-expanded="false">⚡ Quick Actions &#9662;</button>
+              <div class="more-dropdown hidden" id="topMoreDropdown" role="menu">
+                <button type="button" class="more-dropdown-item" id="openSalaryBtn" data-i18n="addSalary">+ Add Salary</button>
+                <button type="button" class="more-dropdown-item" id="openGroceryBtn" data-i18n="groceryBill">+ Grocery Bill</button>
+                <button type="button" class="more-dropdown-item" id="openTopOnlineOrderBtn">🛒 + Online Shopping Items</button>
+                <button type="button" class="more-dropdown-item" id="openSettingsBtn" data-i18n="budgetsBtn">⚙ Settings &amp; Manual</button>
+                <button type="button" class="more-dropdown-item" id="openBackupModalBtn">💾 Backup &amp; Restore</button>
+                <a class="more-dropdown-item" id="exportCsvLink" href="/api/export.csv" data-i18n="exportCsv">📄 Export CSV</a>
+              </div>
+            </div>
           </div>
         </div>
       </header>
@@ -425,7 +439,7 @@
               <div class="subbox-top">
                 <strong>🛒 Online Shopping</strong>
                 <div class="subbox-btns">
-                  <button type="button" class="mini-btn" data-box-add="online_shopping">+ Add</button>
+                  <button type="button" class="mini-btn" data-box-add="online_shopping" data-shopping-preset="true">+ Add Items</button>
                   <button type="button" class="mini-btn mini-upi" data-box-upi="online_shopping" data-upi-label="Online Shopping" data-upi-vpa="onlineshop@upi">Pay UPI</button>
                 </div>
               </div>
@@ -434,13 +448,14 @@
                 <span>Month: <strong id="shOnlineMonth">₹0</strong></span>
                 <span>Total: <strong id="shOnlineTotal">₹0</strong></span>
               </div>
+              <div class="subbox-items-note" id="shOnlineItemsNote">0 items saved</div>
             </div>
 
             <div class="subbox subbox-indigo">
               <div class="subbox-top">
                 <strong>🏬 Store / Retail</strong>
                 <div class="subbox-btns">
-                  <button type="button" class="mini-btn" data-box-add="shopping">+ Add</button>
+                  <button type="button" class="mini-btn" data-box-add="shopping" data-shopping-preset="true">+ Add Items</button>
                   <button type="button" class="mini-btn mini-upi" data-box-upi="shopping" data-upi-label="Store Shopping" data-upi-vpa="shopping@upi">Pay UPI</button>
                 </div>
               </div>
@@ -448,6 +463,57 @@
                 <span>Week: <strong id="shStoreWeek">₹0</strong></span>
                 <span>Month: <strong id="shStoreMonth">₹0</strong></span>
                 <span>Total: <strong id="shStoreTotal">₹0</strong></span>
+              </div>
+              <div class="subbox-items-note" id="shStoreItemsNote">0 items saved</div>
+            </div>
+          </div>
+
+          <!-- Direct Online Shopping Portals + 1-Tap Log Purchases -->
+          <div class="online-stores-hub" id="onlineStoresHub">
+            <div class="online-stores-head">
+              <strong>🌐 Open Online Shopping &amp; Save Purchased Items</strong>
+              <span class="panel-subtitle">Visit any store to shop, then tap <strong>+ Log</strong> to save every item, quantity &amp; price</span>
+            </div>
+            <div class="online-stores-grid">
+              <div class="store-link-card">
+                <a href="https://www.amazon.in" target="_blank" rel="noopener noreferrer" class="store-open-link">🛒 Amazon &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Amazon">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.flipkart.com" target="_blank" rel="noopener noreferrer" class="store-open-link">📦 Flipkart &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Flipkart">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.myntra.com" target="_blank" rel="noopener noreferrer" class="store-open-link">👕 Myntra &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Myntra">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.meesho.com" target="_blank" rel="noopener noreferrer" class="store-open-link">🛍️ Meesho &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Meesho">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.ajio.com" target="_blank" rel="noopener noreferrer" class="store-open-link">👟 Ajio &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Ajio">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.nykaa.com" target="_blank" rel="noopener noreferrer" class="store-open-link">💄 Nykaa &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Nykaa">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.bigbasket.com" target="_blank" rel="noopener noreferrer" class="store-open-link">🧺 BigBasket &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="BigBasket">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://blinkit.com" target="_blank" rel="noopener noreferrer" class="store-open-link">⚡ Blinkit &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Blinkit">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.zeptonow.com" target="_blank" rel="noopener noreferrer" class="store-open-link">🚀 Zepto &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Zepto">+ Log</button>
+              </div>
+              <div class="store-link-card">
+                <a href="https://www.swiggy.com/instamart" target="_blank" rel="noopener noreferrer" class="store-open-link">🥗 Instamart &#8599;</a>
+                <button type="button" class="mini-btn" data-shop-log="Swiggy Instamart">+ Log</button>
               </div>
             </div>
           </div>
@@ -843,23 +909,28 @@
           </div>
 
           <div class="form-field">
+            <label for="storeNameInput">Store / App Name (Optional)</label>
+            <input type="text" id="storeNameInput" placeholder="e.g., Amazon, Flipkart, Myntra, Local Store" />
+          </div>
+
+          <div class="form-field">
             <label for="notesInput">Notes</label>
             <input type="text" id="notesInput" placeholder="Policy #, meter reading, or memo (optional)" />
           </div>
         </div>
 
-        <!-- Grocery Bill Itemizer -->
+        <!-- Itemized Purchase & Grocery Calculator -->
         <div class="grocery-box" id="groceryBoxWrap">
           <div class="grocery-box-header">
             <label class="toggle-label">
               <input type="checkbox" id="itemizeToggle" />
-              <span><strong>Grocery Item Calculator</strong> (itemize qty &times; price to auto-calculate bill)</span>
+              <span><strong id="itemizerBoxTitle">Item Calculator (All Items, Qty &times; Price)</strong> — auto-calculates total</span>
             </label>
             <span class="grocery-calc-total" id="groceryCalcTotalBadge">Items Total: ₹0.00</span>
           </div>
 
           <div id="groceryItemsSection" class="hidden">
-            <div class="quick-chips" aria-label="Quick grocery item presets">
+            <div class="quick-chips" id="groceryQuickChips" aria-label="Quick grocery item presets">
               <span class="chip-label">Quick add:</span>
               <button type="button" class="chip" data-item="Milk" data-unit="L" data-price="65">+ Milk</button>
               <button type="button" class="chip" data-item="Vegetables" data-unit="kg" data-price="60">+ Vegetables</button>
@@ -867,6 +938,15 @@
               <button type="button" class="chip" data-item="Rice / Flour" data-unit="kg" data-price="90">+ Rice/Flour</button>
               <button type="button" class="chip" data-item="Eggs" data-unit="dozen" data-price="90">+ Eggs</button>
               <button type="button" class="chip" data-item="Bread & Butter" data-unit="pack" data-price="85">+ Bread/Butter</button>
+            </div>
+            <div class="quick-chips hidden" id="shoppingQuickChips" aria-label="Quick shopping item presets">
+              <span class="chip-label">Quick items:</span>
+              <button type="button" class="chip" data-item="Shirt / Dress" data-unit="pcs" data-price="699">+ Apparel</button>
+              <button type="button" class="chip" data-item="Footwear / Shoes" data-unit="pair" data-price="999">+ Shoes</button>
+              <button type="button" class="chip" data-item="Phone / Charger" data-unit="pcs" data-price="499">+ Electronics</button>
+              <button type="button" class="chip" data-item="Kitchen / Home Item" data-unit="set" data-price="450">+ Home Item</button>
+              <button type="button" class="chip" data-item="Cosmetics / Personal Care" data-unit="pack" data-price="320">+ Care/Beauty</button>
+              <button type="button" class="chip" data-item="Household Combo Pack" data-unit="box" data-price="550">+ Combo Box</button>
             </div>
 
             <div class="grocery-rows-header">
@@ -878,7 +958,7 @@
               <span></span>
             </div>
             <div id="groceryRowsContainer"></div>
-            <button type="button" class="btn btn-secondary btn-sm" id="addGroceryRowBtn">+ Add Grocery Item</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="addGroceryRowBtn">+ Add Purchased Item</button>
           </div>
         </div>
 
@@ -910,6 +990,7 @@
         <button type="button" class="settings-tab-btn" data-settings-tab="smart" role="tab" aria-selected="false">⚡ Smart</button>
         <button type="button" class="settings-tab-btn" data-settings-tab="security" role="tab" aria-selected="false">🔒 Security</button>
         <button type="button" class="settings-tab-btn" data-settings-tab="data" role="tab" aria-selected="false">💾 Backup</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="manual" role="tab" aria-selected="false">📖 Manual</button>
       </div>
 
       <form id="settingsForm" class="modal-body">
@@ -1258,6 +1339,37 @@
               <button type="button" class="btn btn-secondary btn-xs" id="shareVittaNestAppBtn">⭐ Recommend App</button>
             </div>
             <p class="panel-subtitle" style="margin:8px 0 0;">Zero cloud tracking. Your household expenses, groceries, salary, UPI bank details &amp; insurance alerts stay encrypted privately on your device.</p>
+          </div>
+        </div>
+
+        <!-- Tab 7: Built-In App Manual (How to Use VittaNest) -->
+        <div class="settings-tab-pane hidden" data-settings-pane="manual">
+          <div class="settings-section-title">📖 How to Use VittaNest (Complete User Manual)</div>
+          <div class="manual-steps-list">
+            <div class="manual-step-card">
+              <strong>1. Menu Sidebar &amp; Clean Quick Bar</strong>
+              <p>Tap the top-left <strong>&#9776; Menu</strong> button anytime on phone or desktop to open/close the full navigation drawer (Household, Travel, Insurances, Shopping, Salary, Spend Plan, Charts, AI Helper, Backups &amp; Settings). Use <strong>⚡ Quick Actions</strong> at the top for instant Salary, Grocery, or CSV export without screen clutter.</p>
+            </div>
+            <div class="manual-step-card">
+              <strong>2. Online Shopping Links &amp; Itemized Purchase History</strong>
+              <p>In <strong>Box 5 (Shopping &amp; Online Orders)</strong>, tap any store (Amazon, Flipkart, Myntra, Meesho, Ajio, Nykaa, BigBasket, Blinkit, Zepto, Instamart) to shop, then tap <strong>+ Log</strong> next to that store. Turn on the <strong>Item Calculator</strong> to save every item bought, quantity (pcs/set/kg), and price so your full purchase list &amp; monthly totals stay saved.</p>
+            </div>
+            <div class="manual-step-card">
+              <strong>3. Household, Groceries, Salary &amp; Spend Plan</strong>
+              <p>Groceries, Electricity, House Rent, Daily/Small cash, Travel, Salary &amp; Savings stay neatly separated into their own colorful boxes. Your <strong>Safe-to-Spend Plan</strong> automatically shows how much cash &amp; bank balance is safe after bills &amp; emergency reserves.</p>
+            </div>
+            <div class="manual-step-card">
+              <strong>4. Insurance Due Messages &amp; 1-Tap UPI Payments</strong>
+              <p>Open <strong>🔔 Set Due Messages</strong> in Box 4 (Insurances) to set alert days (e.g. 7 days before due) and custom SMS/WhatsApp templates. Tap <strong>Pay UPI</strong> on any box or bill to pay via GPay, PhonePe, Paytm, or QR code.</p>
+            </div>
+            <div class="manual-step-card">
+              <strong>5. Auto-Lock on App Exit &amp; Fingerprint Unlock</strong>
+              <p>Go to <strong>🔒 Security</strong> tab to set a PIN or <strong>Register Fingerprint Lock</strong> (or switch to Fingerprint-Only). When <strong>Lock Automatically When Leaving App</strong> is active, exiting VittaNest locks it automatically; when reopening, tap <strong>Unlock with Fingerprint</strong> on the lock screen.</p>
+            </div>
+            <div class="manual-step-card">
+              <strong>6. Storage Monitor, Backups, Themes &amp; Language</strong>
+              <p>Check live storage usage and pick where backups are saved (<strong>Phone Internal Vault</strong>, <strong>Downloads File</strong>, or <strong>Both</strong>) in <strong>💾 Backup</strong>. Switch between 5 themes &amp; <strong>English / தமிழ்</strong> in <strong>🎨 Theme</strong>.</p>
+            </div>
           </div>
         </div>
 
