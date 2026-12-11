@@ -60,7 +60,7 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
   });
   assert.equal(res.status, 200);
   const fullBackup = await res.json();
-  assert.equal(fullBackup.app, 'HomeLedger');
+  assert.equal(fullBackup.app, 'VittaNest');
   assert.ok(Array.isArray(fullBackup.expenses));
 
   // Download CSV export
@@ -77,12 +77,26 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
     headers: { 'x-session-token': pinRes.sessionToken },
     body: JSON.stringify({
       insuranceAlerts: { enabled: true, leadDays: 10, recipientPhone: '9876500000', template: 'DUE MSG: {policy} {amount}' },
-      preferences: { themePreset: 'ocean', defaultPeriod: 'monthly', hideBalances: true, autoLockMinutes: 10 }
+      preferences: {
+        themePreset: 'amber',
+        language: 'ta',
+        defaultPeriod: 'monthly',
+        hideBalances: true,
+        autoLockMinutes: 10,
+        lockOnBackground: true,
+        backupLocation: 'both',
+        defaultPaymentMethod: 'Cash',
+        taxTaggingEnabled: true
+      }
     })
   });
   assert.equal(res.status, 200);
   const updatedPhoneSettings = (await res.json()).settings;
-  assert.equal(updatedPhoneSettings.preferences.themePreset, 'ocean');
+  assert.equal(updatedPhoneSettings.preferences.themePreset, 'amber');
+  assert.equal(updatedPhoneSettings.preferences.language, 'ta');
+  assert.equal(updatedPhoneSettings.preferences.backupLocation, 'both');
+  assert.equal(updatedPhoneSettings.preferences.defaultPaymentMethod, 'Cash');
+  assert.equal(updatedPhoneSettings.preferences.lockOnBackground, true);
   assert.equal(updatedPhoneSettings.preferences.hideBalances, true);
   assert.equal(updatedPhoneSettings.preferences.autoLockMinutes, 10);
 
@@ -94,6 +108,9 @@ test('phone-engine runs offline dashboard, expense CRUD, AI quick-add, PIN lock,
   assert.ok(phoneDash.insuranceAlerts.dueAlerts.length >= 1);
   assert.match(phoneDash.insuranceAlerts.dueAlerts[0].message, /DUE MSG:/);
   assert.ok(phoneDash.categoryBoxes.shopping.online.monthly >= 1299);
+  assert.equal(phoneDash.storageInfo.appName, 'VittaNest');
+  assert.equal(phoneDash.storageInfo.appVersion, '2.0.0');
+  assert.ok(phoneDash.storageInfo.totalBytes > 0);
 
   // Switch to Fingerprint-Only mode (clears PIN while keeping biometric lock)
   res = await engine.handleRequest('/api/security/fingerprint', {

@@ -150,7 +150,7 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     res = await fetch(`${ctx.baseUrl}/api/backup`);
     assert.equal(res.status, 200);
     const backup = await res.json();
-    assert.equal(backup.app, 'HomeLedger');
+    assert.equal(backup.app, 'VittaNest');
     assert.equal(backup.expenses.length, 3);
 
     res = await fetch(`${ctx.baseUrl}/api/clear`, { method: 'POST' });
@@ -330,6 +330,9 @@ test('API CRUD lifecycle, settings update, and CSV export', async () => {
     const alertDash = await res.json();
     assert.ok(alertDash.insuranceAlerts.dueAlerts.some((a) => /Custom Due: Star Health Renewal/.test(a.message)));
     assert.ok(alertDash.categoryBoxes.shopping.online);
+    assert.equal(alertDash.storageInfo.appName, 'VittaNest');
+    assert.equal(alertDash.storageInfo.appVersion, '2.0.0');
+    assert.ok(alertDash.storageInfo.totalBytes > 0);
   } finally {
     await ctx.cleanup();
   }

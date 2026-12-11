@@ -1,12 +1,12 @@
 {
-  "name": "HomeLedger — Household Finance Workspace",
-  "short_name": "HomeLedger",
-  "description": "House expense, grocery calculator, salary, insurance, travel, and AI planner",
+  "name": "VittaNest — Smart Household Finance Vault",
+  "short_name": "VittaNest",
+  "description": "Private household expense tracker, grocery bill calculator, insurance due alerts, and smart spend planner",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f6ff",
-  "theme_color": "#1e1b4b",
+  "background_color": "#f6f8fc",
+  "theme_color": "#16143b",
   "icons": [
     {
       "src": "icons/icon-192.png",

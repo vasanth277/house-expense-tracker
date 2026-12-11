@@ -1,7 +1,7 @@
 {
   "name": "house-expense-tracker",
-  "version": "1.0.0",
-  "description": "House expense & grocery calculator with daily, weekly, and monthly analytics",
+  "version": "2.0.0",
+  "description": "VittaNest — Private Household Finance, Grocery, Insurance & Smart Expense Vault",
   "main": "server.js",
   "engines": {
     "node": ">=20.0.0"

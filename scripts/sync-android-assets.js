@@ -32,11 +32,17 @@ fs.mkdirSync(vendorDir, { recursive: true });
 fs.copyFileSync(path.join(libDir, 'calculator.js'), path.join(vendorDir, 'calculator.js'));
 fs.copyFileSync(path.join(libDir, 'aiEngine.js'), path.join(vendorDir, 'aiEngine.js'));
 
-const iconSrc = path.join(publicDir, 'icons', 'icon-192.png');
-const mipmapDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-xxhdpi');
-if (fs.existsSync(iconSrc)) {
-  fs.mkdirSync(mipmapDir, { recursive: true });
-  fs.copyFileSync(iconSrc, path.join(mipmapDir, 'ic_launcher.png'));
+const iconSrc192 = path.join(publicDir, 'icons', 'icon-192.png');
+const iconSrc512 = path.join(publicDir, 'icons', 'icon-512.png');
+const mipmapXxhdpi = path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-xxhdpi');
+const mipmapXxxhdpi = path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi');
+if (fs.existsSync(iconSrc192)) {
+  fs.mkdirSync(mipmapXxhdpi, { recursive: true });
+  fs.copyFileSync(iconSrc192, path.join(mipmapXxhdpi, 'ic_launcher.png'));
+}
+if (fs.existsSync(iconSrc512)) {
+  fs.mkdirSync(mipmapXxxhdpi, { recursive: true });
+  fs.copyFileSync(iconSrc512, path.join(mipmapXxxhdpi, 'ic_launcher.png'));
 }
 
 console.log('Synced web & offline engine assets to android/app/src/main/assets/public');

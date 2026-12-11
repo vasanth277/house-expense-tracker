@@ -252,19 +252,20 @@
     }
 
     function ensureDailyBackup(currentData) {
-      const todayPrefix = `homeledger-daily-${calc.todayDateString()}`;
+      if (currentData.settings?.preferences?.autoBackupDaily === false) return;
+      const dateStr = calc.todayDateString();
       const list = readBackups();
-      if (!list.some((b) => b.filename.startsWith(todayPrefix))) {
+      if (!list.some((b) => b.filename.includes(`-daily-${dateStr}`))) {
         const snap = {
-          app: 'HomeLedger',
-          version: 1,
+          app: 'VittaNest',
+          version: '2.0.0',
           exportedAt: new Date().toISOString(),
           settings: publicSettings(currentData.settings),
           expenses: currentData.expenses
         };
         const content = JSON.stringify(snap, null, 2);
         list.unshift({
-          filename: `${todayPrefix}.json`,
+          filename: `vittanest-daily-${dateStr}.json`,
           kind: 'Auto Daily',
           createdAt: new Date().toISOString(),
           sizeBytes: content.length,
@@ -272,6 +273,29 @@
         });
         writeBackups(list);
       }
+    }
+
+    function getStorageInfo() {
+      const stateRaw = storage.getItem(STORAGE_KEY) || '';
+      const backupsRaw = storage.getItem(BACKUPS_KEY) || '';
+      const data = readState();
+      const backups = readBackups();
+      const dataBytes = stateRaw.length;
+      const backupsBytes = backupsRaw.length;
+      const loc = data.settings.preferences?.backupLocation || 'phone_vault';
+      return {
+        appName: 'VittaNest',
+        appVersion: '2.0.0',
+        entriesCount: data.expenses.length,
+        dataBytes,
+        backupsCount: backups.length,
+        backupsBytes,
+        totalBytes: dataBytes + backupsBytes,
+        storagePath: `Phone IndexedDB (${IDB_NAME})`,
+        backupPath: loc === 'downloads_file'
+          ? 'Phone Downloads Folder (.json)'
+          : (loc === 'both' ? `IndexedDB (${IDB_NAME}) + Downloads (.json)` : `Phone Internal Vault (${IDB_NAME})`)
+      };
     }
 
     function issueToken() {
@@ -307,6 +331,8 @@
       if (pathname === '/api/health' && method === 'GET') {
         return jsonResp(200, {
           ok: true,
+          appName: 'VittaNest',
+          version: '2.0.0',
           today: calc.todayDateString(),
           mode: 'on-device',
           database: IDB_NAME
@@ -367,6 +393,7 @@
           spendPlan,
           categoryBoxes,
           insuranceAlerts,
+          storageInfo: getStorageInfo(),
           insights,
           expenses: filtered
         });
@@ -444,6 +471,10 @@
         data.settings.security.pinSalt = salt;
         data.settings.security.pinHash = simpleHash(pin, salt);
         data.settings.security.lockEnabled = true;
+        data.settings.preferences = {
+          ...(data.settings.preferences || calc.DEFAULT_PREFERENCES),
+          lockOnBackground: true
+        };
         writeState(data);
         return jsonResp(200, { settings: publicSettings(data.settings), sessionToken: issueToken() });
       }
@@ -452,6 +483,10 @@
         data.settings.security.lockEnabled = true;
         data.settings.security.fingerprintEnabled = true;
         data.settings.security.webauthnCredentialId = body.credentialId || 'android-native-biometric';
+        data.settings.preferences = {
+          ...(data.settings.preferences || calc.DEFAULT_PREFERENCES),
+          lockOnBackground: true
+        };
         writeState(data);
         return jsonResp(200, { settings: publicSettings(data.settings), sessionToken: issueToken() });
       }
@@ -500,11 +535,11 @@
       if (pathname === '/api/backups' && method === 'GET') {
         ensureDailyBackup(data);
         const list = readBackups().map(({ content, ...meta }) => meta);
-        return jsonResp(200, { backups: list });
+        return jsonResp(200, { backups: list, storageInfo: getStorageInfo() });
       }
 
       if (pathname === '/api/backup' && method === 'GET') {
-        const snap = { app: 'HomeLedger', version: 1, exportedAt: new Date().toISOString(), settings: publicSettings(data.settings), expenses: data.expenses };
+        const snap = { app: 'VittaNest', version: '2.0.0', exportedAt: new Date().toISOString(), settings: publicSettings(data.settings), expenses: data.expenses };
         return jsonResp(200, snap);
       }
 
@@ -519,13 +554,13 @@
       }
 
       if (pathname === '/api/backups/create' && method === 'POST') {
-        const snap = { app: 'HomeLedger', version: 1, exportedAt: new Date().toISOString(), settings: publicSettings(data.settings), expenses: data.expenses };
+        const snap = { app: 'VittaNest', version: '2.0.0', exportedAt: new Date().toISOString(), settings: publicSettings(data.settings), expenses: data.expenses };
         const content = JSON.stringify(snap, null, 2);
-        const filename = `homeledger-manual-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+        const filename = `vittanest-manual-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
         const list = readBackups();
         list.unshift({ filename, kind: 'Manual', createdAt: new Date().toISOString(), sizeBytes: content.length, content });
         writeBackups(list);
-        return jsonResp(201, { ok: true, filename, count: data.expenses.length, backups: list.map(({ content: _c, ...m }) => m) });
+        return jsonResp(201, { ok: true, filename, count: data.expenses.length, backups: list.map(({ content: _c, ...m }) => m), storageInfo: getStorageInfo() });
       }
 
       const dlMatch = pathname.match(/^\/api\/backups\/([^/]+)\/download$/);

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#16143b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>HomeLedger — Household Finance, Grocery, Salary, Insurance &amp; AI</title>
+  <title>VittaNest — Private Household Finance, Grocery, Insurance &amp; AI Vault</title>
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -17,10 +17,10 @@
     <!-- Deep Forest Sidebar (Sri Vinayaga Finance Style) -->
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">₹</span>
+        <img src="icons/icon-192.png" alt="VittaNest" class="brand-logo-img" />
         <span class="brand-copy">
-          <span class="brand-name">HomeLedger</span>
-          <span class="brand-caption" data-i18n="brandCaption">HOUSEHOLD FINANCE WORKSPACE</span>
+          <span class="brand-name">VittaNest</span>
+          <span class="brand-caption" data-i18n="brandCaption">SMART HOUSEHOLD FINANCE VAULT</span>
         </span>
       </div>
 
@@ -106,10 +106,10 @@
     <!-- Mobile Header -->
     <header class="mobile-header">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">₹</span>
+        <img src="icons/icon-192.png" alt="VittaNest" class="brand-logo-img" />
         <span class="brand-copy">
-          <span class="brand-name">HomeLedger</span>
-          <span class="brand-caption" data-i18n="brandCaption">HOUSEHOLD FINANCE WORKSPACE</span>
+          <span class="brand-name">VittaNest</span>
+          <span class="brand-caption" data-i18n="brandCaption">FINANCE VAULT · v2.0</span>
         </span>
       </div>
       <div class="mobile-header-actions">
@@ -128,7 +128,7 @@
     <main class="content">
       <header class="page-heading">
         <div>
-          <div class="eyebrow" data-i18n="eyebrow">HOMELEDGER · HOUSEHOLD FINANCE WORKSPACE</div>
+          <div class="eyebrow" data-i18n="eyebrow">VITTANEST · PRIVATE FINANCE VAULT v2.0</div>
           <h1 class="page-title" data-i18n="pageTitle">Household Finance Overview</h1>
           <p class="page-subtitle" data-i18n="pageSubtitle">
             Track daily, weekly &amp; monthly expenses, itemized groceries, salary, current bills, insurance, travel, and future plans.
@@ -663,7 +663,7 @@
           <div class="ai-chat-box">
             <div class="panel-header">
               <div>
-                <h2 class="panel-title">Ask HomeLedger AI</h2>
+                <h2 class="panel-title">Ask VittaNest AI</h2>
                 <p class="panel-subtitle">Ask about salary, net savings, insurance, bills, or type an entry to parse</p>
               </div>
             </div>
@@ -892,23 +892,24 @@
     </div>
   </div>
 
-  <!-- Tabbed Settings, Account, Theme, Security & Backup Modal -->
+  <!-- Tabbed Settings, Account, Theme, Smart Options, Security & Backup/About Modal -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal modal-lg">
       <div class="modal-header">
         <div>
-          <h3 id="settingsModalTitle">⚙ HomeLedger Settings</h3>
-          <p class="panel-subtitle">Manage bank/UPI details, budgets, app theme, auto-lock security, and backups</p>
+          <h3 id="settingsModalTitle">⚙ VittaNest Settings</h3>
+          <p class="panel-subtitle">Customize theme, language, storage &amp; backup location, smart tools, and fingerprint lock</p>
         </div>
         <button type="button" class="btn btn-icon" id="closeSettingsModalBtn" aria-label="Close modal">&times;</button>
       </div>
 
       <div class="settings-tabs" role="tablist" aria-label="Settings sections">
-        <button type="button" class="settings-tab-btn active" data-settings-tab="account" role="tab" aria-selected="true">🏦 Account &amp; UPI</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="budgets" role="tab" aria-selected="false">💰 Budgets &amp; Alerts</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="appearance" role="tab" aria-selected="false">🎨 Theme &amp; Display</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="security" role="tab" aria-selected="false">🔒 Lock &amp; Privacy</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="data" role="tab" aria-selected="false">💾 Backup &amp; Data</button>
+        <button type="button" class="settings-tab-btn active" data-settings-tab="account" role="tab" aria-selected="true">🏦 Account</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="budgets" role="tab" aria-selected="false">💰 Budgets</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="appearance" role="tab" aria-selected="false">🎨 Theme</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="smart" role="tab" aria-selected="false">⚡ Smart</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="security" role="tab" aria-selected="false">🔒 Security</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="data" role="tab" aria-selected="false">💾 Backup</button>
       </div>
 
       <form id="settingsForm" class="modal-body">
@@ -1023,9 +1024,9 @@
           </div>
         </div>
 
-        <!-- Tab 3: Theme & Display -->
+        <!-- Tab 3: Theme, Language & Display -->
         <div class="settings-tab-pane hidden" data-settings-pane="appearance">
-          <div class="settings-section-title">App Theme &amp; Look</div>
+          <div class="settings-section-title">App Theme &amp; Language</div>
           <div class="theme-picker-grid" id="themePickerGrid">
             <button type="button" class="theme-option active" data-theme-choice="indigo">
               <span class="theme-swatch swatch-indigo"></span>
@@ -1039,15 +1040,26 @@
               <span class="theme-swatch swatch-ocean"></span>
               <span><strong>Ocean Blue</strong><small>Crisp Minimal</small></span>
             </button>
+            <button type="button" class="theme-option" data-theme-choice="amber">
+              <span class="theme-swatch swatch-amber"></span>
+              <span><strong>Amber Gold</strong><small>Warm Wealth</small></span>
+            </button>
             <button type="button" class="theme-option" data-theme-choice="dark">
               <span class="theme-swatch swatch-dark"></span>
               <span><strong>Dark Onyx</strong><small>Night Eye-Care</small></span>
             </button>
           </div>
 
-          <div class="settings-section-title">Display Preferences</div>
           <div class="form-grid">
-            <div class="form-field span-2">
+            <div class="form-field">
+              <label for="settingsLanguageSelect">App Language</label>
+              <select id="settingsLanguageSelect">
+                <option value="en">English (Global)</option>
+                <option value="ta">தமிழ் (Tamil)</option>
+              </select>
+            </div>
+
+            <div class="form-field">
               <label for="defaultPeriodSelect">Default Starting View on Launch</label>
               <select id="defaultPeriodSelect">
                 <option value="daily">Daily Expenses</option>
@@ -1066,7 +1078,7 @@
             <div class="form-field">
               <label class="toggle-label">
                 <input type="checkbox" id="compactModePrefInput" />
-                <span><strong>Compact Density Mode</strong></span>
+                <span><strong>Compact Card Spacing</strong></span>
               </label>
             </div>
           </div>
@@ -1074,13 +1086,65 @@
           <div class="settings-shortcut-card">
             <div>
               <strong>✨ Quick Setup Privacy Strip</strong>
-              <p class="panel-subtitle">Show the quick-setup welcome bar at the top of Overview.</p>
+              <p class="panel-subtitle">Restore the quick-setup welcome bar at the top of Overview.</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="restoreTrustBarBtn">Show Quick Strip</button>
           </div>
         </div>
 
-        <!-- Tab 4: Lock & Privacy -->
+        <!-- Tab 4: Smart & Future Options -->
+        <div class="settings-tab-pane hidden" data-settings-pane="smart">
+          <div class="settings-section-title">Smart Automation &amp; Future Ready Options</div>
+          <div class="form-grid">
+            <div class="form-field span-2">
+              <label for="defaultPaymentMethodSelect">Default Payment Method for New Entries</label>
+              <select id="defaultPaymentMethodSelect">
+                <option value="UPI / Bank">UPI / Bank Transfer</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Debit / Credit Card</option>
+                <option value="Auto-Debit">Auto-Debit / Mandate</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label">
+                <input type="checkbox" id="aiAutoCategorizeInput" />
+                <span><strong>AI Smart Auto-Categorize</strong></span>
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label">
+                <input type="checkbox" id="showFutureForecastInput" />
+                <span><strong>Show Future Planned Reserve Box</strong></span>
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label">
+                <input type="checkbox" id="taxTaggingEnabledInput" />
+                <span><strong>Highlight Tax / Health Deductible Items</strong></span>
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label">
+                <input type="checkbox" id="confirmBeforeDeleteInput" />
+                <span><strong>Safe Delete Guard (Confirm Wipe)</strong></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-shortcut-card">
+            <div>
+              <strong>🚀 Ready for Future Expansion</strong>
+              <p class="panel-subtitle">Tax exports, family multi-device sync, recurring bill rules &amp; Pro cloud backup slots stay modular in VittaNest v2.</p>
+            </div>
+            <span class="kpi-pill pill-emerald">v2 Modular</span>
+          </div>
+        </div>
+
+        <!-- Tab 5: Lock & Privacy -->
         <div class="settings-tab-pane hidden" data-settings-pane="security">
           <div class="security-box" style="margin-top:0;">
             <div class="security-box-head">
@@ -1106,12 +1170,12 @@
             </div>
           </div>
 
-          <div class="settings-section-title">Auto-Lock &amp; Privacy Guard</div>
+          <div class="settings-section-title">Auto-Lock When Leaving or Idle</div>
           <div class="form-grid">
             <div class="form-field">
-              <label for="autoLockMinutesSelect">Auto-Lock When Idle</label>
+              <label for="autoLockMinutesSelect">Auto-Lock Idle Timeout</label>
               <select id="autoLockMinutesSelect">
-                <option value="0">Off (Manual lock only)</option>
+                <option value="0">Off (Lock on exit only)</option>
                 <option value="1">After 1 minute idle</option>
                 <option value="5">After 5 minutes idle</option>
                 <option value="15">After 15 minutes idle</option>
@@ -1121,29 +1185,79 @@
             <div class="form-field">
               <label class="toggle-label" style="padding-top:22px;">
                 <input type="checkbox" id="lockOnBackgroundInput" />
-                <span><strong>Lock When Switching App / Tab</strong></span>
+                <span><strong>Lock Automatically When Leaving App</strong></span>
               </label>
             </div>
           </div>
+          <p class="panel-subtitle" style="margin-top:6px;">When enabled, leaving VittaNest locks it automatically and waits on the Lock Screen until you press <strong>Unlock with Fingerprint</strong>.</p>
         </div>
 
-        <!-- Tab 5: Backup & Data -->
+        <!-- Tab 6: Backup Storage, Usage Meter & About App -->
         <div class="settings-tab-pane hidden" data-settings-pane="data">
-          <div class="danger-zone" style="margin-top:0;">
+          <div class="storage-meter-card" id="settingsStorageCard">
+            <div class="storage-meter-head">
+              <strong>📊 On-Device Storage Usage</strong>
+              <span class="kpi-pill pill-emerald" id="storageUsedTotalLabel">Calculating...</span>
+            </div>
+            <div class="storage-bar-track">
+              <div class="storage-bar-fill" id="storageBarFill" style="width: 4%;"></div>
+            </div>
+            <div class="storage-meta-grid">
+              <div><span>Saved Entries</span><strong id="storageEntriesCount">0</strong></div>
+              <div><span>Ledger Size</span><strong id="storageLedgerBytes">0 KB</strong></div>
+              <div><span>Backups</span><strong id="storageBackupsCount">0</strong></div>
+              <div><span>Backup Size</span><strong id="storageBackupsBytes">0 KB</strong></div>
+            </div>
+            <div class="panel-subtitle" id="storageLocationNote" style="margin-top:6px;">Vault Path: Phone Internal Storage</div>
+          </div>
+
+          <div class="settings-section-title">Where Should Backups Be Stored?</div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="backupLocationSelect">Backup Storage Destination</label>
+              <select id="backupLocationSelect">
+                <option value="phone_vault">Phone Internal Vault (IndexedDB — Auto History)</option>
+                <option value="downloads_file">Export .json File to Phone Downloads / Files</option>
+                <option value="both">Both Internal Vault + Auto-Save File (.json)</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-label" style="padding-top:22px;">
+                <input type="checkbox" id="autoBackupDailyInput" />
+                <span><strong>Auto-Create Daily Snapshot</strong></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="danger-zone">
             <div>
-              <strong>Backup, Restore &amp; Data Management</strong>
-              <p class="panel-subtitle">On-device database with daily automatic snapshots. Export JSON or CSV anytime.</p>
+              <strong>Backup, Share &amp; Restore</strong>
+              <p class="panel-subtitle">Save or share an encrypted-settings `.json` backup to Drive, Files, or restore anytime.</p>
             </div>
             <div class="danger-actions">
-              <a class="btn btn-secondary btn-sm" id="backupDownloadLink" href="/api/backup">Back up now (.json)</a>
-              <button type="button" class="btn btn-secondary btn-sm" id="settingsOpenBackupHistoryBtn">🗂️ Backup History</button>
+              <a class="btn btn-secondary btn-sm" id="backupDownloadLink" href="/api/backup">⬇ Back up now (.json)</a>
+              <button type="button" class="btn btn-primary btn-sm" id="shareBackupFileBtn">📲 Share / Save File</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="settingsOpenBackupHistoryBtn">🗂️ History</button>
               <label class="btn btn-ghost btn-sm file-upload-btn">
-                Restore Backup
+                Restore File
                 <input type="file" id="restoreBackupInput" accept="application/json,.json" hidden />
               </label>
-              <button type="button" class="btn btn-ghost btn-sm" id="loadSampleBtn">Load Sample Data</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="loadSampleBtn">Load Sample</button>
               <button type="button" class="btn btn-danger btn-sm" id="clearAllBtn">Clear All</button>
             </div>
+          </div>
+
+          <div class="about-app-card" id="aboutAppCard">
+            <div class="about-app-head">
+              <img src="icons/icon-192.png" alt="VittaNest Logo" class="about-app-icon" />
+              <div>
+                <strong>VittaNest — Household &amp; Personal Finance Vault</strong>
+                <div class="about-version-line">Version <span id="aboutAppVersion">2.0.0</span> · Offline On-Device DB · AES-256-GCM + Biometric</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs" id="shareVittaNestAppBtn">⭐ Recommend App</button>
+            </div>
+            <p class="panel-subtitle" style="margin:8px 0 0;">Zero cloud tracking. Your household expenses, groceries, salary, UPI bank details &amp; insurance alerts stay encrypted privately on your device.</p>
           </div>
         </div>
 
@@ -1229,16 +1343,16 @@
     </div>
   </div>
 
-  <!-- Sri Vinayaga Finance Style Fingerprint & PIN Lock Screen -->
+  <!-- VittaNest Fingerprint & PIN Lock Screen -->
   <div class="biometric-lock-page hidden" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockScreenTitle">
     <div class="biometric-lock-card">
-      <div class="loading-mark">₹</div>
-      <h2 id="lockScreenTitle">HomeLedger Security Lock</h2>
-      <p class="panel-subtitle" id="lockScreenSubtitle">Touch the fingerprint sensor below to verify and unlock your household finance workspace.</p>
+      <img src="icons/icon-192.png" alt="VittaNest" class="lock-brand-icon" />
+      <h2 id="lockScreenTitle">VittaNest Security Lock</h2>
+      <p class="lock-subtitle" id="lockScreenSubtitle">Tap Unlock with Fingerprint or enter your Security PIN to open VittaNest.</p>
       <div class="form-error hidden" id="lockErrorBox"></div>
       <button type="button" class="btn btn-primary biometric-unlock-btn hidden" id="unlockFingerprintBtn">
         <span class="biometric-touch-icon" aria-hidden="true">👆</span>
-        <span>Touch Fingerprint to Unlock</span>
+        <span>Unlock with Fingerprint</span>
       </button>
       <form id="unlockPinForm" class="unlock-pin-form">
         <input type="password" inputmode="numeric" maxlength="6" id="unlockPinInput" placeholder="Enter 4–6 digit PIN" aria-label="Enter security PIN" />
@@ -1285,8 +1399,8 @@
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h3 id="installModalTitle">Install &amp; Deploy HomeLedger as an App</h3>
-          <p class="panel-subtitle">Use HomeLedger like a standalone desktop or mobile app</p>
+          <h3 id="installModalTitle">Install VittaNest Mobile &amp; PC App</h3>
+          <p class="panel-subtitle">Run VittaNest v2.0.0 privately with zero server required</p>
         </div>
         <button type="button" class="btn btn-icon" id="closeInstallModalBtn" aria-label="Close modal">&times;</button>
       </div>
@@ -1294,11 +1408,11 @@
         <div class="install-steps">
           <div class="install-step">
             <strong>1. Desktop App (Chrome / Edge on Windows)</strong>
-            <p class="panel-subtitle">Click your browser's address bar <strong>Install</strong> icon (or Menu &rarr; Apps &rarr; <em>Install HomeLedger</em>), or double-click <code>Start HomeLedger.bat</code> to launch directly in a standalone app window.</p>
+            <p class="panel-subtitle">Click your browser's address bar <strong>Install</strong> icon (or Menu &rarr; Apps &rarr; <em>Install VittaNest</em>), or double-click <code>Start HomeLedger.bat</code> to launch directly in a standalone window.</p>
           </div>
           <div class="install-step">
-            <strong>2. Phone App (Android APK — No Server Needed)</strong>
-            <p class="panel-subtitle">Open GitHub <strong>Actions &rarr; CI &amp; Android APK</strong> and download <code>homeledger-android-apk</code> (<code>app-debug.apk</code>), then install on your phone. Your records &amp; backups stay 100% offline in the phone database (<code>homeledger-phone-db</code>).</p>
+            <strong>2. Android App (APK — No Server Needed)</strong>
+            <p class="panel-subtitle">Open GitHub <strong>Actions &rarr; CI &amp; Android APK</strong> and download <code>vittanest-android-apk</code> (<code>app-debug.apk</code>), then install on your phone. Your records &amp; backups stay 100% offline in the phone database.</p>
           </div>
           <div class="install-step">
             <strong>3. Bank &amp; Security Protection</strong>

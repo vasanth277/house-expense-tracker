@@ -1,15 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="VittaNest icon">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#092c26" />
-      <stop offset="100%" stop-color="#1b5e4d" />
+    <linearGradient id="vnBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#16143b"/>
+      <stop offset="55%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0d9488"/>
     </linearGradient>
-    <linearGradient id="badge" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#e6c86e" />
-      <stop offset="100%" stop-color="#c8ef79" />
+    <linearGradient id="vnGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fde68a"/>
     </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)" />
-  <rect x="24" y="24" width="80" height="80" rx="20" fill="url(#badge)" />
-  <text x="64" y="80" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="54" font-weight="800" fill="#092c26">₹</text>
+  <rect width="128" height="128" rx="28" fill="url(#vnBg)"/>
+  <path d="M28 42 C46 38 56 32 64 26 C72 32 82 38 100 42 L98 68 C95 88 81 101 64 108 C47 101 33 88 30 68 Z" fill="none" stroke="url(#vnGold)" stroke-width="5.5" stroke-linejoin="round"/>
+  <circle cx="64" cy="64" r="19" fill="url(#vnGold)"/>
+  <text x="64" y="72" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" fill="#16143b">₹</text>
+  <path d="M64 15 L67 23 L75 26 L67 29 L64 37 L61 29 L53 26 L61 23 Z" fill="#fef3c7"/>
 </svg>

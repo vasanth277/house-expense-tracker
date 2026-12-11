@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     private static final String INSURANCE_CHANNEL_ID = "homeledger_insurance_due";
     private WebView webView;
     private boolean biometricInProgress = false;
+    private boolean suppressNextAutoLock = false;
 
     private void ensureNotificationChannel() {
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -90,18 +91,23 @@ public class MainActivity extends Activity {
                 if (uri == null) return false;
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
                 if ("upi".equals(scheme) || "tez".equals(scheme) || "phonepe".equals(scheme) || "paytmmp".equals(scheme)) {
+                    suppressNextAutoLock = true;
                     try {
                         Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                         startActivity(intent);
                     } catch (Exception e) {
+                        suppressNextAutoLock = false;
                         Toast.makeText(MainActivity.this, "No UPI app found to handle payment", Toast.LENGTH_SHORT).show();
                     }
                     return true;
                 }
                 if (!VIRTUAL_HOST.equalsIgnoreCase(uri.getHost())) {
+                    suppressNextAutoLock = true;
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (Exception ignored) { }
+                    } catch (Exception ignored) {
+                        suppressNextAutoLock = false;
+                    }
                     return true;
                 }
                 return false;
@@ -121,6 +127,20 @@ public class MainActivity extends Activity {
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".svg")) return "image/svg+xml";
         return "application/octet-stream";
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        suppressNextAutoLock = false;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!suppressNextAutoLock && !isChangingConfigurations() && webView != null) {
+            webView.evaluateJavascript("window.__homeledgerOnAppBackground && window.__homeledgerOnAppBackground();", null);
+        }
     }
 
     @Override
@@ -201,6 +221,7 @@ public class MainActivity extends Activity {
                         }
 
                         BiometricPrompt prompt = builder.build();
+                        suppressNextAutoLock = true;
                         prompt.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                             @Override
                             public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
@@ -248,7 +269,7 @@ public class MainActivity extends Activity {
                 );
                 Notification notification = new Notification.Builder(MainActivity.this, INSURANCE_CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(title != null && !title.isEmpty() ? title : "Insurance Due Reminder")
+                    .setContentTitle(title != null && !title.isEmpty() ? title : "VittaNest Insurance Due")
                     .setContentText(message != null ? message : "")
                     .setStyle(new Notification.BigTextStyle().bigText(message != null ? message : ""))
                     .setContentIntent(pi)
@@ -256,6 +277,24 @@ public class MainActivity extends Activity {
                     .build();
                 int notifyId = (int) (System.currentTimeMillis() & 0x7fffffff);
                 nm.notify(notifyId, notification);
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean shareBackup(final String filename, final String jsonContent) {
+            runOnUiThread(() -> {
+                suppressNextAutoLock = true;
+                try {
+                    Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                    sendIntent.setType("application/json");
+                    sendIntent.putExtra(Intent.EXTRA_SUBJECT, filename != null ? filename : "vittanest-backup.json");
+                    sendIntent.putExtra(Intent.EXTRA_TEXT, jsonContent != null ? jsonContent : "{}");
+                    startActivity(Intent.createChooser(sendIntent, "Save or Share VittaNest Backup"));
+                } catch (Exception e) {
+                    suppressNextAutoLock = false;
+                    Toast.makeText(MainActivity.this, "No share target available", Toast.LENGTH_SHORT).show();
+                }
             });
             return true;
         }

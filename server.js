@@ -112,6 +112,8 @@ function createAppServer(options = {}) {
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, {
           ok: true,
+          appName: 'VittaNest',
+          version: '2.0.0',
           today: todayDateString(),
           aiProvider: process.env.GEMINI_API_KEY ? 'gemini-api+local' : 'local-smart-ai'
         });
@@ -176,6 +178,7 @@ function createAppServer(options = {}) {
           spendPlan,
           categoryBoxes,
           insuranceAlerts,
+          storageInfo: store.getStorageInfo(),
           insights,
           expenses: filtered
         });
@@ -282,6 +285,9 @@ function createAppServer(options = {}) {
             lockEnabled: true,
             fingerprintEnabled: true,
             webauthnCredentialId: credentialId.slice(0, 512)
+          },
+          preferences: {
+            lockOnBackground: true
           }
         });
         return sendJson(res, 200, { settings: updated, sessionToken: issueSessionToken() });
@@ -328,7 +334,7 @@ function createAppServer(options = {}) {
 
       if (pathname === '/api/backups' && method === 'GET') {
         store.ensureDailyBackup();
-        return sendJson(res, 200, { backups: store.listBackups() });
+        return sendJson(res, 200, { backups: store.listBackups(), storageInfo: store.getStorageInfo() });
       }
 
       if (pathname === '/api/backups/create' && method === 'POST') {
@@ -337,7 +343,8 @@ function createAppServer(options = {}) {
           ok: true,
           filename,
           count: snapshot.expenses.length,
-          backups: store.listBackups()
+          backups: store.listBackups(),
+          storageInfo: store.getStorageInfo()
         });
       }
 

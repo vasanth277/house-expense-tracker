@@ -20,6 +20,7 @@
     spendPlan: null,
     categoryBoxes: null,
     insuranceAlerts: null,
+    storageInfo: null,
     notifiedInsuranceIds: new Set(),
     insights: [],
     expenses: [],
@@ -27,7 +28,7 @@
     pendingAiDrafts: [],
     deferredInstallPrompt: null,
     fingerprintAuthInFlight: false,
-    fingerprintPromptedLock: false,
+    suppressBackgroundLock: false,
     privacyMasked: null,
     selectedThemeDraft: null,
     clearArmedUntil: 0,
@@ -319,6 +320,7 @@
     state.spendPlan = data.spendPlan || null;
     state.categoryBoxes = data.categoryBoxes || null;
     state.insuranceAlerts = data.insuranceAlerts || null;
+    state.storageInfo = data.storageInfo || null;
     state.insights = data.insights || [];
     state.expenses = sortExpenses(data.expenses);
 
@@ -329,6 +331,15 @@
         setActivePeriodTab(prefPeriod);
         return loadDashboard();
       }
+    }
+
+    const prefLang = state.settings.preferences?.language;
+    if (prefLang && window.HomeLedgerI18n && window.HomeLedgerI18n.getLanguage() !== prefLang) {
+      window.HomeLedgerI18n.setLanguage(prefLang);
+      ['languageSelect', 'mobileLanguageSelect', 'settingsLanguageSelect'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = prefLang;
+      });
     }
 
     syncSecurityUi();
@@ -768,11 +779,15 @@
         ? `<span class="income-pill">Income</span>`
         : (isPlanned ? `<span class="status-planned-pill">Planned / Future</span>` : '');
 
+      const isTaxDeductible = Boolean(state.settings.preferences?.taxTaggingEnabled) &&
+        !isIncome && (exp.category.startsWith('insurance') || exp.category === 'health');
+      const taxHtml = isTaxDeductible ? '<span class="tax-pill">Tax / Claim</span>' : '';
+
       return `
         <tr>
           <td>${escapeHtml(exp.date)}</td>
           <td>
-            <div class="exp-title">${escapeHtml(exp.title)}</div>
+            <div class="exp-title">${escapeHtml(exp.title)}${taxHtml}</div>
             ${exp.notes ? `<div class="exp-notes">${escapeHtml(exp.notes)}</div>` : ''}
             ${itemsHtml}
           </td>
@@ -919,6 +934,11 @@
     const onlineCount = cb.shopping.online?.count || 0;
     const storeCount = cb.shopping.store?.count || 0;
     document.getElementById('shCountNote').textContent = `${onlineCount} online + ${storeCount} store (${cb.shopping.count} total)`;
+
+    const futureBox = document.querySelector('.cat-hub-future');
+    if (futureBox) {
+      futureBox.classList.toggle('hidden', state.settings.preferences?.showFutureForecast === false);
+    }
 
     renderInsuranceDueAlerts();
   }
@@ -1182,7 +1202,9 @@
     document.getElementById('dateInput').value = expense ? expense.date : defaultDate;
     document.getElementById('amountInput').value = expense ? expense.amount : '';
     document.getElementById('statusInput').value = expense ? (expense.status || 'paid') : (futurePreset ? 'planned' : 'paid');
-    document.getElementById('paymentInput').value = expense ? expense.paymentMethod : 'UPI / Bank';
+    document.getElementById('paymentInput').value = expense
+      ? expense.paymentMethod
+      : (state.settings.preferences?.defaultPaymentMethod || 'UPI / Bank');
     document.getElementById('frequencyInput').value = expense ? expense.frequency : (salaryPreset ? 'monthly' : 'one-time');
     document.getElementById('notesInput').value = expense ? (expense.notes || '') : '';
 
@@ -1282,32 +1304,74 @@
       const subEl = document.getElementById('lockScreenSubtitle');
       if (subEl) {
         subEl.textContent = sec.fingerprintEnabled && !sec.hasPin
-          ? 'Touch your fingerprint sensor to unlock HomeLedger.'
-          : 'Touch fingerprint or enter your Security PIN to unlock HomeLedger.';
+          ? 'Tap Unlock with Fingerprint to verify and open VittaNest.'
+          : 'Tap Unlock with Fingerprint or enter your Security PIN to open VittaNest.';
       }
       lockScreen.classList.remove('hidden');
-      if (
-        sec.fingerprintEnabled &&
-        !state.fingerprintPromptedLock &&
-        window.HomeLedgerNative &&
-        typeof window.HomeLedgerNative.verifyBiometric === 'function'
-      ) {
-        state.fingerprintPromptedLock = true;
-        setTimeout(() => triggerFingerprintUnlock(), 180);
-      }
     } else {
-      state.fingerprintPromptedLock = false;
       lockScreen.classList.add('hidden');
     }
   }
 
-  async function lockWorkspaceNow() {
-    try {
-      await apiRequest('/api/security/logout', { method: 'POST' });
-    } catch { /* ignore */ }
+  async function lockWorkspaceNow(silent = false) {
     setSessionToken('');
     closeSettingsModal();
     syncSecurityUi();
+    if (!silent) {
+      showToast('VittaNest locked');
+    }
+    try {
+      await apiRequest('/api/security/logout', { method: 'POST' });
+    } catch { /* ignore */ }
+  }
+
+  function formatBytesLabel(bytes) {
+    const b = Number(bytes) || 0;
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    if (b >= 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${b} B`;
+  }
+
+  async function renderStorageStats() {
+    const info = state.storageInfo || {
+      appVersion: '2.0.0',
+      entriesCount: state.expenses.length,
+      dataBytes: 0,
+      backupsCount: 0,
+      backupsBytes: 0,
+      totalBytes: 0,
+      backupPath: 'Phone Internal Vault'
+    };
+    const totalEl = document.getElementById('storageUsedTotalLabel');
+    const entEl = document.getElementById('storageEntriesCount');
+    const ledEl = document.getElementById('storageLedgerBytes');
+    const bkCntEl = document.getElementById('storageBackupsCount');
+    const bkBytesEl = document.getElementById('storageBackupsBytes');
+    const noteEl = document.getElementById('storageLocationNote');
+    const fillEl = document.getElementById('storageBarFill');
+    const verEl = document.getElementById('aboutAppVersion');
+
+    if (!totalEl) return;
+    entEl.textContent = String(info.entriesCount || 0);
+    ledEl.textContent = formatBytesLabel(info.dataBytes);
+    bkCntEl.textContent = String(info.backupsCount || 0);
+    bkBytesEl.textContent = formatBytesLabel(info.backupsBytes);
+    if (verEl) verEl.textContent = info.appVersion || '2.0.0';
+
+    let quotaNote = '';
+    let pct = Math.max(4, Math.min(92, Math.round(((info.totalBytes || 1024) / (5 * 1024 * 1024)) * 100)));
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+      try {
+        const est = await navigator.storage.estimate();
+        if (est && est.quota) {
+          quotaNote = ` · Device free quota: ${formatBytesLabel(Math.max(0, est.quota - (est.usage || 0)))}`;
+          pct = Math.max(4, Math.min(95, Math.round((((est.usage || info.totalBytes) / est.quota) * 100))));
+        }
+      } catch { /* ignore */ }
+    }
+    totalEl.textContent = `${formatBytesLabel(info.totalBytes)} Used`;
+    fillEl.style.width = `${pct}%`;
+    noteEl.textContent = `Backup Store: ${info.backupPath}${quotaNote}`;
   }
 
   function switchSettingsTab(tabKey) {
@@ -1354,11 +1418,20 @@
     document.getElementById('salaryCycleDayInput').value = prefs.salaryCycleDay ?? 1;
 
     syncThemePickerUi(state.selectedThemeDraft);
+    const curLang = prefs.language || (window.HomeLedgerI18n ? window.HomeLedgerI18n.getLanguage() : 'en');
+    document.getElementById('settingsLanguageSelect').value = curLang;
     document.getElementById('defaultPeriodSelect').value = prefs.defaultPeriod || 'weekly';
     document.getElementById('hideBalancesPrefInput').checked = Boolean(prefs.hideBalances);
     document.getElementById('compactModePrefInput').checked = Boolean(prefs.compactMode);
+    document.getElementById('defaultPaymentMethodSelect').value = prefs.defaultPaymentMethod || 'UPI / Bank';
+    document.getElementById('aiAutoCategorizeInput').checked = prefs.aiAutoCategorize !== false;
+    document.getElementById('showFutureForecastInput').checked = prefs.showFutureForecast !== false;
+    document.getElementById('taxTaggingEnabledInput').checked = Boolean(prefs.taxTaggingEnabled);
+    document.getElementById('confirmBeforeDeleteInput').checked = prefs.confirmBeforeDelete !== false;
     document.getElementById('autoLockMinutesSelect').value = String(prefs.autoLockMinutes ?? 0);
-    document.getElementById('lockOnBackgroundInput').checked = Boolean(prefs.lockOnBackground);
+    document.getElementById('lockOnBackgroundInput').checked = prefs.lockOnBackground !== false;
+    document.getElementById('backupLocationSelect').value = prefs.backupLocation || 'phone_vault';
+    document.getElementById('autoBackupDailyInput').checked = prefs.autoBackupDaily !== false;
 
     state.clearArmedUntil = 0;
     const clrBtn = document.getElementById('clearAllBtn');
@@ -1368,6 +1441,7 @@
     switchSettingsTab(typeof initialTab === 'string' ? initialTab : 'account');
     detectBiometricSupport();
     syncSecurityUi();
+    renderStorageStats();
     document.getElementById('settingsModal').classList.remove('hidden');
   }
 
@@ -1516,15 +1590,19 @@
       const currentLang = window.HomeLedgerI18n.getLanguage();
       document.getElementById('languageSelect').value = currentLang;
       document.getElementById('mobileLanguageSelect').value = currentLang;
+      const settingsLangEl = document.getElementById('settingsLanguageSelect');
+      if (settingsLangEl) settingsLangEl.value = currentLang;
       window.HomeLedgerI18n.apply(currentLang);
 
       const syncLang = (lang) => {
         window.HomeLedgerI18n.setLanguage(lang);
         document.getElementById('languageSelect').value = lang;
         document.getElementById('mobileLanguageSelect').value = lang;
+        if (settingsLangEl) settingsLangEl.value = lang;
       };
       document.getElementById('languageSelect').addEventListener('change', (e) => syncLang(e.target.value));
       document.getElementById('mobileLanguageSelect').addEventListener('change', (e) => syncLang(e.target.value));
+      settingsLangEl?.addEventListener('change', (e) => syncLang(e.target.value));
     }
 
     // Sidebar & Mobile Bottom Nav + Brand home click
@@ -1734,10 +1812,53 @@
     document.getElementById('createBackupNowBtn').addEventListener('click', async () => {
       try {
         const res = await apiRequest('/api/backups/create', { method: 'POST' });
-        showToast(`Backup created (${res.count} entries)`);
+        if (res.storageInfo) state.storageInfo = res.storageInfo;
+        const loc = state.settings.preferences?.backupLocation || 'phone_vault';
+        if (loc === 'downloads_file' || loc === 'both') {
+          const full = await apiRequest('/api/backup');
+          triggerBrowserDownload(res.filename || `vittanest-backup-${state.referenceDate}.json`, JSON.stringify(full, null, 2), 'application/json;charset=utf-8');
+        }
+        showToast(`Backup saved (${res.count} entries)`);
         await renderBackupHistory();
       } catch (err) {
         showToast(err.message || 'Backup failed');
+      }
+    });
+
+    document.getElementById('shareBackupFileBtn')?.addEventListener('click', async () => {
+      try {
+        const snap = await apiRequest('/api/backup');
+        const filename = `vittanest-backup-${state.referenceDate}.json`;
+        const content = JSON.stringify(snap, null, 2);
+        if (window.HomeLedgerNative && typeof window.HomeLedgerNative.shareBackup === 'function') {
+          state.suppressBackgroundLock = true;
+          window.HomeLedgerNative.shareBackup(filename, content);
+          setTimeout(() => { state.suppressBackgroundLock = false; }, 1200);
+          return;
+        }
+        if (navigator.share) {
+          await navigator.share({ title: filename, text: content });
+          return;
+        }
+        triggerBrowserDownload(filename, content, 'application/json;charset=utf-8');
+        showToast(`Saved ${filename}`);
+      } catch (err) {
+        state.suppressBackgroundLock = false;
+        showToast(err.message || 'Backup export cancelled');
+      }
+    });
+
+    document.getElementById('shareVittaNestAppBtn')?.addEventListener('click', async () => {
+      const shareText = 'Try VittaNest v2.0 — Private offline household expense, grocery calculator, UPI & insurance reminder app!';
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'VittaNest Finance Vault', text: shareText });
+          return;
+        }
+        await navigator.clipboard.writeText(shareText);
+        showToast('Recommendation message copied');
+      } catch {
+        showToast(shareText);
       }
     });
 
@@ -1910,19 +2031,25 @@
       window.addEventListener(evt, () => resetAutoLockTimer(), { passive: true });
     });
 
-    document.addEventListener('visibilitychange', () => {
+    window.__homeledgerOnAppBackground = () => {
       if (
-        document.hidden &&
+        !state.suppressBackgroundLock &&
         state.settings.security?.lockEnabled &&
-        state.settings.preferences?.lockOnBackground &&
+        state.settings.preferences?.lockOnBackground !== false &&
         getSessionToken()
       ) {
-        lockWorkspaceNow();
+        lockWorkspaceNow(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && window.__homeledgerOnAppBackground) {
+        window.__homeledgerOnAppBackground();
       }
     });
-    document.getElementById('sidebarLockBtn').addEventListener('click', lockWorkspaceNow);
-    document.getElementById('headerLockBtn').addEventListener('click', lockWorkspaceNow);
-    document.getElementById('lockNowModalBtn').addEventListener('click', lockWorkspaceNow);
+    document.getElementById('sidebarLockBtn').addEventListener('click', () => lockWorkspaceNow(false));
+    document.getElementById('headerLockBtn').addEventListener('click', () => lockWorkspaceNow(false));
+    document.getElementById('lockNowModalBtn').addEventListener('click', () => lockWorkspaceNow(false));
     document.getElementById('closeSettingsModalBtn').addEventListener('click', closeSettingsModal);
     document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettingsModal);
 
@@ -1938,6 +2065,8 @@
         state.settings = res.settings;
         setSessionToken(res.sessionToken);
         document.getElementById('newPinInput').value = '';
+        const bgChk = document.getElementById('lockOnBackgroundInput');
+        if (bgChk) bgChk.checked = res.settings.preferences?.lockOnBackground !== false;
         feedback.textContent = 'Security PIN saved and app lock enabled.';
         syncSecurityUi();
         showToast('Security PIN enabled');
@@ -1953,12 +2082,14 @@
         let credentialId = null;
         if (window.HomeLedgerNative && typeof window.HomeLedgerNative.verifyBiometric === 'function') {
           window.__homeledgerBioResolve = null;
+          state.suppressBackgroundLock = true;
           const proof = await new Promise((resolve, reject) => {
             window.__homeledgerBioResolve = (success, msg, bioProof) => {
+              state.suppressBackgroundLock = false;
               if (success === true && bioProof) resolve(bioProof);
               else reject(new Error(msg || 'Fingerprint verification cancelled.'));
             };
-            window.HomeLedgerNative.verifyBiometric('Register Fingerprint Lock', 'Touch your phone fingerprint sensor to register');
+            window.HomeLedgerNative.verifyBiometric('Register VittaNest Fingerprint', 'Touch your phone fingerprint sensor to register');
           });
           if (proof) credentialId = 'android-native-biometric';
         } else {
@@ -1970,11 +2101,11 @@
           const cred = await navigator.credentials.create({
             publicKey: {
               challenge,
-              rp: { name: 'HomeLedger', id: window.location.hostname },
+              rp: { name: 'VittaNest', id: window.location.hostname },
               user: {
                 id: userId,
-                name: 'homeledger-owner',
-                displayName: 'HomeLedger Owner'
+                name: 'vittanest-owner',
+                displayName: 'VittaNest Owner'
               },
               pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
               authenticatorSelection: {
@@ -1992,10 +2123,13 @@
         });
         state.settings = res.settings;
         setSessionToken(res.sessionToken);
+        const bgChk = document.getElementById('lockOnBackgroundInput');
+        if (bgChk) bgChk.checked = res.settings.preferences?.lockOnBackground !== false;
         feedback.textContent = 'Fingerprint / Biometric lock registered successfully.';
         syncSecurityUi();
         showToast('Fingerprint lock enabled');
       } catch (err) {
+        state.suppressBackgroundLock = false;
         feedback.textContent = err.message || 'Fingerprint enrollment cancelled or unavailable on this device. You can use a Security PIN.';
       }
     });
@@ -2032,12 +2166,14 @@
       try {
         const credId = sec.webauthnCredentialId;
         if (window.HomeLedgerNative && typeof window.HomeLedgerNative.verifyBiometric === 'function') {
+          state.suppressBackgroundLock = true;
           await new Promise((resolve, reject) => {
             window.__homeledgerBioResolve = (success, msg, bioProof) => {
+              state.suppressBackgroundLock = false;
               if (success === true && bioProof) resolve(bioProof);
               else reject(new Error(msg || 'Fingerprint check cancelled.'));
             };
-            window.HomeLedgerNative.verifyBiometric('Unlock HomeLedger', 'Touch your fingerprint sensor to unlock');
+            window.HomeLedgerNative.verifyBiometric('Unlock VittaNest', 'Touch your fingerprint sensor to unlock');
           });
         } else {
           if (!credId) throw new Error('No registered fingerprint found.');
@@ -2065,23 +2201,15 @@
         errBox.textContent = err.message || 'Fingerprint check failed. Touch Fingerprint again or use PIN.';
         errBox.classList.remove('hidden');
       } finally {
+        state.suppressBackgroundLock = false;
         state.fingerprintAuthInFlight = false;
       }
     }
 
-    // Unlock via Fingerprint (Touch button or touch lock card when Fingerprint is enabled)
+    // Unlock via Fingerprint (ONLY when user presses Unlock with Fingerprint button)
     document.getElementById('unlockFingerprintBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       triggerFingerprintUnlock();
-    });
-
-    document.getElementById('lockScreen').addEventListener('click', (e) => {
-      if (e.target.closest('#unlockPinForm') || e.target.closest('input') || e.target.closest('button')) {
-        return;
-      }
-      if (state.settings.security?.fingerprintEnabled) {
-        triggerFingerprintUnlock();
-      }
     });
 
     // Unlock via PIN
@@ -2264,18 +2392,32 @@
           },
           preferences: {
             themePreset: state.selectedThemeDraft || 'indigo',
+            language: document.getElementById('settingsLanguageSelect')?.value || 'en',
             defaultPeriod: document.getElementById('defaultPeriodSelect').value || 'weekly',
             budgetAlertPercent: Number(document.getElementById('budgetAlertPercentInput').value) || 80,
             salaryCycleDay: Number(document.getElementById('salaryCycleDayInput').value) || 1,
             hideBalances: hideBal,
             compactMode: document.getElementById('compactModePrefInput').checked,
             autoLockMinutes: Number(document.getElementById('autoLockMinutesSelect').value) || 0,
-            lockOnBackground: document.getElementById('lockOnBackgroundInput').checked
+            lockOnBackground: document.getElementById('lockOnBackgroundInput').checked,
+            backupLocation: document.getElementById('backupLocationSelect')?.value || 'phone_vault',
+            autoBackupDaily: document.getElementById('autoBackupDailyInput')?.checked !== false,
+            defaultPaymentMethod: document.getElementById('defaultPaymentMethodSelect')?.value || 'UPI / Bank',
+            aiAutoCategorize: document.getElementById('aiAutoCategorizeInput')?.checked !== false,
+            taxTaggingEnabled: Boolean(document.getElementById('taxTaggingEnabledInput')?.checked),
+            showFutureForecast: document.getElementById('showFutureForecastInput')?.checked !== false,
+            confirmBeforeDelete: document.getElementById('confirmBeforeDeleteInput')?.checked !== false
           }
         })
       });
       state.privacyMasked = hideBal;
       state.selectedThemeDraft = null;
+      const chosenLang = document.getElementById('settingsLanguageSelect')?.value;
+      if (chosenLang && window.HomeLedgerI18n) {
+        window.HomeLedgerI18n.setLanguage(chosenLang);
+        document.getElementById('languageSelect').value = chosenLang;
+        document.getElementById('mobileLanguageSelect').value = chosenLang;
+      }
       closeSettingsModal();
       showToast('Settings saved');
       await loadDashboard();

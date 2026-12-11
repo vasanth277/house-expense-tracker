@@ -3,7 +3,7 @@
 
   const TRANSLATIONS = {
     en: {
-      brandCaption: 'HOUSEHOLD FINANCE WORKSPACE',
+      brandCaption: 'SMART HOUSEHOLD FINANCE VAULT',
       selectLanguage: 'Select language',
       workspace: 'WORKSPACE',
       navOverview: 'Overview',
@@ -25,7 +25,7 @@
       mobileSettings: 'Settings',
       serverOnline: 'Local Data Active',
       sidebarNote: 'Salary, groceries, bills, insurance & receipts in one place.',
-      eyebrow: 'HOMELEDGER · HOUSEHOLD FINANCE WORKSPACE',
+      eyebrow: 'VITTANEST · PRIVATE FINANCE VAULT v2.0',
       pageTitle: 'Household Finance Overview',
       pageSubtitle: 'Track daily, weekly & monthly expenses, itemized groceries, salary, current bills, insurance, travel, and future plans.',
       addSalary: '+ Add Salary',
@@ -77,7 +77,7 @@
       mobileSettings: 'அமைப்பு',
       serverOnline: 'உள்ளூர் தரவு செயல்பாட்டில்',
       sidebarNote: 'சம்பளம், மளிகை, பில்கள், காப்பீடு மற்றும் செலவுகள் அனைத்தும் ஒரே இடத்தில்.',
-      eyebrow: 'HOMELEDGER · குடும்ப நிதி பணியிடம்',
+      eyebrow: 'VITTANEST · குடும்ப நிதி பாதுகாப்பு v2.0',
       pageTitle: 'குடும்ப வரவு செலவு சுருக்கம்',
       pageSubtitle: 'தினசரி, வாராந்திர & மாதாந்திர செலவுகள், மளிகை பட்டியல், சம்பளம், மின் கட்டணம், காப்பீடு, பயணம் மற்றும் எதிர்கால திட்டங்கள்.',
       addSalary: '+ சம்பளம் சேர்க்க',
